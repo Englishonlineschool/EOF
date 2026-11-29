@@ -119,20 +119,30 @@ export function packagePill(u) {
   return `<span class="pkg-pill s-${u.state}" title="${u.used} of ${u.total} lessons used — ${stateText(u)}"><span class="pkg-segs">${segs}</span><b>${u.used}/${u.total}</b></span>`;
 }
 
-// The "Lesson Pass": a navy ticket with a punch hole for every lesson bought, a progress ring on the stub
+// The "Lesson Pass": a navy ticket with a punch hole for every lesson bought and the EOF logo in a ring on the stub.
+// Only two numbers are shown: lessons used / lessons bought.
 export function packagePass(u, opt = {}) {
   if (!u) return "";
   const pct = Math.min(100, Math.round(u.used * 100 / u.total));
-  const holes = Array.from({ length: u.total }, (_, i) => `<span class="hole${i < Math.min(u.used, u.total) ? " used" : ""}" title="Lesson ${i + 1}">${i < u.used ? "✓" : i + 1}</span>`).join("") +
-    Array.from({ length: Math.min(u.over, 10) }, (_, i) => `<span class="hole extra" title="Extra lesson ${i + 1}">+</span>`).join("");
-  const chip = u.state === "over" ? `${u.over} lesson${u.over === 1 ? "" : "s"} over` : u.state === "done" ? "Complete" : `${u.left} left`;
+  const holes = Array.from({ length: u.total }, (_, i) => `<span class="hole${i < Math.min(u.used, u.total) ? " used" : ""}">${i < u.used ? "✓" : ""}</span>`).join("") +
+    Array.from({ length: Math.min(u.over, 10) }, () => `<span class="hole extra">+</span>`).join("");
+  const chip = u.state === "over" ? "Overused" : u.state === "done" ? "Complete" : "In progress";
   return `<div class="pkg-pass s-${u.state}">
     <div class="pass-main">
       <div class="pass-top"><span class="pass-label">${opt.title || "LESSON PASS"}</span><span class="pass-chip">${chip}</span></div>
-      <div class="pass-count"><b>${u.used}</b><span>/ ${u.total}</span><em>lessons used${u.before ? ` · ${u.before} earlier + ${u.used - u.before} marked` : ""}</em></div>
+      <div class="pass-count"><b>${u.used}</b><span>/ ${u.total}</span><em>lessons used</em></div>
       <div class="pass-holes">${holes}</div>
       ${opt.note ? `<div class="pass-note">${opt.note}</div>` : ""}
     </div>
-    <div class="pass-stub"><div class="pass-ring" style="--p:${pct}"><span>${u.state === "over" ? "+" + u.over : pct + "%"}</span></div><small>${u.state === "done" ? "All used" : u.state === "over" ? "Overused" : "In progress"}</small></div>
+    <div class="pass-stub"><div class="pass-ring" style="--p:${pct}"><img src="logo-192.png" alt="EOF"></div><small>${chip}</small></div>
   </div>`;
+}
+
+// All-time total of lessons a student has had at EOF: every lesson marked Present (double = 2)
+// + the "lessons already used" entered for the current package and for earlier packages.
+export function totalLessons(s, att, slots) {
+  let n = +(s?.package?.usedBefore || 0) + (s?.packageHistory || []).reduce((t, h) => t + +(h.usedBefore || 0), 0);
+  const list = Array.isArray(att) ? att.map(r => [r.id, r]) : Object.entries(att || {});
+  list.forEach(([id, x]) => { if (x.status === "present") n += +(x.lessons || slots?.[dayOf(attDate(id, x))]?.lessons || 1); });
+  return n;
 }

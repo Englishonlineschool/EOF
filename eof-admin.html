@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="eof-portal.css?v=25">
+<link rel="stylesheet" href="eof-portal.css?v=26">
 </head>
 <body>
 <header class="portal-top">
@@ -270,6 +270,7 @@
       </div>
       <div class="hint" id="fPkgActHint" style="margin-top:4px">“Start a new package” keeps the current one in the history. “Clear package” removes it completely (for a mistake).</div>
       <div class="hint" id="fPkgHistory" style="margin-top:6px"></div>
+      <div class="pkg-total" id="fPkgTotal"></div>
       </div>
 
       <h3 class="form-sec">Parent / guardian <span class="hint" style="display:inline;font-family:Poppins,sans-serif;font-weight:400">— for students under 18</span></h3>
@@ -463,7 +464,7 @@ import { PROGRAMMES, programmeOf, suggestedProgramme, unitsOf, passportLevelOf, 
   resultPoints, unitTestBand, rankOf, pointsEvents, completion, loadFeed, postFeed, markRead, feedItemHtml, threads, isDenied, feedCol, mountBell, syncPublicTeacher, itemDate } from "./eof-awards.js?v=4";
 import { mountChat, staffInbox, inboxBellItems } from "./eof-chat.js?v=3";
 import { canDo, finalParts, PROGRESS_CHECK_PARTS, UNIT_TEST_PARTS } from "./eof-curriculum.js?v=1";
-import { STATUS, statusLabel, statusBadge, attRowsOf, attCounts, attDate, isMakeupId, newMakeupId, toZone, TEACHER_CITIES, teacherTz, teacherCity, shortDay, packageUsage, packagePill, packagePass } from "./eof-lessons.js?v=6";
+import { STATUS, statusLabel, statusBadge, attRowsOf, attCounts, attDate, isMakeupId, newMakeupId, toZone, TEACHER_CITIES, teacherTz, teacherCity, shortDay, packageUsage, packagePill, packagePass, totalLessons } from "./eof-lessons.js?v=7";
 const $ = id => document.getElementById(id);
 
 let IS_TEACHER = false;   // set once we know; safe to read even while the page is still loading
@@ -588,11 +589,12 @@ const formPkg = () => {
 function showPkgUsage() {
   const pk = formPkg(), hasCur = !!(editing && editing.package && !pkgCleared);
   const u = editing && pk ? packageUsage(pk, attDocs[editing.uid], slotsOf(editing)) : null;
-  $("fPkgUsage").innerHTML = u ? packagePass(u, { note: u.start ? `Counting from ${esc(prettyDate(u.start))}` : "" }) : (pk ? "Lessons are counted once attendance is marked." : "No package yet. Type the number of lessons bought to start one.");
+  $("fPkgUsage").innerHTML = u ? packagePass(u) : (pk ? "Lessons are counted once attendance is marked." : "No package yet. Type the number of lessons bought to start one.");
   $("fPkgNew").classList.toggle("hidden", !hasCur);
   $("fPkgClear").classList.toggle("hidden", !pk && !hasCur);
   $("fPkgActHint").classList.toggle("hidden", !pk && !hasCur);
   $("fPkgClear").textContent = $("fPkgClear").dataset.armed ? "Click again to clear" : "Clear package";
+  $("fPkgTotal").innerHTML = editing ? `Total lessons at EOF (all time): <b>${totalLessons({ ...editing, package: pk, packageHistory: pkgHistory }, attDocs[editing.uid], slotsOf(editing))}</b>` : "";
   $("fPkgHistory").innerHTML = pkgHistory.length ? "Earlier packages: " + pkgHistory.map(h => `${esc(prettyDate(h.start))} – ${esc(prettyDate(h.closedOn))}: ${h.used}/${h.lessons}`).join(" · ") : "";
 }
 ["fPkgLessons", "fPkgStart", "fPkgAbsent", "fPkgBefore"].forEach(id => $(id).addEventListener("input", showPkgUsage));
@@ -1054,8 +1056,8 @@ async function loadHistory(s) {
   catch (e) { if (editing === s) $("histBody").innerHTML = `<tr><td class="empty">${esc(friendlyError(e))}</td></tr>`; return; }
   if (editing !== s) return;
   const rows = attRowsOf(a.docs), c = attCounts(rows);
-  $("histStats").innerHTML = `<div class="stat present"><b>${c.present}</b><span>Present</span></div><div class="stat absent"><b>${c.absent}</b><span>Absent</span></div>${c.cancelled ? `<div class="stat"><b>${c.cancelled}</b><span>Cancelled</span></div>` : ""}<div class="stat"><b>${c.rate}</b><span>Rate</span></div>`;
-  { const u = packageUsage(s.package, rows, slotsOf(s)); $("histStats").insertAdjacentHTML("beforebegin", ""); $("histPass").innerHTML = u ? packagePass(u, { note: u.start ? `Counting from ${esc(prettyDate(u.start))}` : "" }) : ""; }
+  $("histStats").innerHTML = `<div class="stat present"><b>${c.present}</b><span>Present</span></div><div class="stat absent"><b>${c.absent}</b><span>Absent</span></div>${c.cancelled ? `<div class="stat"><b>${c.cancelled}</b><span>Cancelled</span></div>` : ""}<div class="stat"><b>${c.rate}</b><span>Rate</span></div><div class="stat total"><b>${totalLessons(s, rows, slotsOf(s))}</b><span>Lessons at EOF (all time)</span></div>`;
+  { const u = packageUsage(s.package, rows, slotsOf(s)); $("histStats").insertAdjacentHTML("beforebegin", ""); $("histPass").innerHTML = u ? packagePass(u) : ""; }
   $("histBody").innerHTML = rows.length ? rows.map(r => `<tr><td>${esc(prettyDate(r.date))}</td><td>${esc(DAY_NAMES[dayKey(r.date)])}</td><td>${statusBadge(r, esc)}</td></tr>`).join("")
     : `<tr><td class="empty">No lessons marked yet.</td></tr>`;
 }
