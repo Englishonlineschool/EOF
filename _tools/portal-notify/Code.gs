@@ -755,3 +755,12 @@ function previewStudentsToday() {
   });
   console.log('Student previews sent to ' + SCHOOL_EMAIL + ' (' + out.length + '):\n' + out.join('\n'));
 }
+
+// DIAGNOSTIC (run by hand, read-only): every student's lesson package as saved in the database.
+function packageReport() {
+  const rows = list_('students').filter(function (s) { return s.package || (s.packageHistory && s.packageHistory.length); }).map(function (s) {
+    const p = s.package || {};
+    return s.name + ' | ' + (s.status || 'active') + ' | bought ' + (p.lessons || '—') + ' | already used ' + (p.usedBefore == null ? '—' : p.usedBefore) + ' | from ' + (p.start || '—') + ' | history ' + ((s.packageHistory || []).length);
+  });
+  console.log('Students with a package (' + rows.length + '):\n' + rows.join('\n'));
+}
