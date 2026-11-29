@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="eof-portal.css?v=24">
+<link rel="stylesheet" href="eof-portal.css?v=25">
 </head>
 <body>
 <header class="portal-top">
@@ -259,7 +259,6 @@
       <h3 class="form-sec">Lesson package</h3>
       <div class="grid-2">
         <div class="field"><label for="fPkgLessons">Lessons bought</label><input class="input" id="fPkgLessons" type="number" min="1" max="500" step="1" placeholder="e.g. 10"><div class="hint">Leave empty if the student has no package.</div></div>
-        <div class="field"><label for="fPkgBefore">Lessons already used</label><input class="input" id="fPkgBefore" type="number" min="0" max="500" step="1" placeholder="0"><div class="hint">Lessons of this package taught before attendance was marked on the website.</div></div>
         <div class="field"><label for="fPkgStart">Count lessons from</label><input class="input" id="fPkgStart" type="date"><div class="hint">Lessons marked Present from this date are added (a double lesson = 2).</div></div>
       </div>
       <label class="check-line" style="margin:8px 0 8px"><input type="checkbox" id="fPkgAbsent"> Absences also use up a lesson</label>
@@ -394,6 +393,7 @@
     </div>
     <div id="historyBox" class="hidden" style="margin-top:22px">
       <h3 style="font-size:19px;margin-bottom:10px">Attendance history</h3>
+      <div id="histPass"></div>
       <div class="stats" id="histStats"></div>
       <div class="table-wrap" style="max-height:260px;overflow-y:auto"><table><tbody id="histBody"></tbody></table></div>
     </div>
@@ -462,7 +462,7 @@ import { PROGRAMMES, programmeOf, suggestedProgramme, unitsOf, passportLevelOf, 
   resultPoints, unitTestBand, rankOf, pointsEvents, completion, loadFeed, postFeed, markRead, feedItemHtml, threads, isDenied, feedCol, mountBell, syncPublicTeacher, itemDate } from "./eof-awards.js?v=4";
 import { mountChat, staffInbox, inboxBellItems } from "./eof-chat.js?v=3";
 import { canDo, finalParts, PROGRESS_CHECK_PARTS, UNIT_TEST_PARTS } from "./eof-curriculum.js?v=1";
-import { STATUS, statusLabel, statusBadge, attRowsOf, attCounts, attDate, isMakeupId, newMakeupId, toZone, TEACHER_CITIES, teacherTz, teacherCity, shortDay, packageUsage, packagePill } from "./eof-lessons.js?v=4";
+import { STATUS, statusLabel, statusBadge, attRowsOf, attCounts, attDate, isMakeupId, newMakeupId, toZone, TEACHER_CITIES, teacherTz, teacherCity, shortDay, packageUsage, packagePill, packagePass } from "./eof-lessons.js?v=5";
 const $ = id => document.getElementById(id);
 
 let IS_TEACHER = false;   // set once we know; safe to read even while the page is still loading
@@ -582,27 +582,25 @@ const pkgOf = s => packageUsage(s.package, attDocs[s.uid], slotsOf(s));
 let pkgHistory = [], pkgCleared = false;
 const formPkg = () => {
   const pl = Math.round(+$("fPkgLessons").value || 0); if (!(pl > 0)) return null;
-  const b = $("fPkgBefore").value.trim();
-  return { lessons: pl, start: $("fPkgStart").value || isoDate(), countAbsent: $("fPkgAbsent").checked, usedBefore: Math.max(0, Math.round(+b || 0)) };
+  return { lessons: pl, start: $("fPkgStart").value || isoDate(), countAbsent: $("fPkgAbsent").checked };
 };
 function showPkgUsage() {
   const pk = formPkg(), hasCur = !!(editing && editing.package && !pkgCleared);
   const u = editing && pk ? packageUsage(pk, attDocs[editing.uid], slotsOf(editing)) : null;
-  $("fPkgUsage").innerHTML = u ? `${packagePill(u)} <b>${u.used}</b> of <b>${u.total}</b> lessons used${u.before ? ` (${u.before} before + ${u.used - u.before} marked)` : ""} · <b>${u.left}</b> left${u.over ? ` · <span style="color:var(--red-dark)">${u.over} over the package</span>` : ""}`
-    : (pk ? "Lessons are counted once attendance is marked." : "No package yet. Type the number of lessons bought to start one.");
+  $("fPkgUsage").innerHTML = u ? packagePass(u, { note: u.start ? `Counting from ${esc(prettyDate(u.start))}` : "" }) : (pk ? "Lessons are counted once attendance is marked." : "No package yet. Type the number of lessons bought to start one.");
   $("fPkgNew").classList.toggle("hidden", !hasCur);
   $("fPkgClear").classList.toggle("hidden", !pk && !hasCur);
   $("fPkgActHint").classList.toggle("hidden", !pk && !hasCur);
   $("fPkgClear").textContent = $("fPkgClear").dataset.armed ? "Click again to clear" : "Clear package";
   $("fPkgHistory").innerHTML = pkgHistory.length ? "Earlier packages: " + pkgHistory.map(h => `${esc(prettyDate(h.start))} – ${esc(prettyDate(h.closedOn))}: ${h.used}/${h.lessons}`).join(" · ") : "";
 }
-["fPkgLessons", "fPkgStart", "fPkgAbsent", "fPkgBefore"].forEach(id => $(id).addEventListener("input", showPkgUsage));
+["fPkgLessons", "fPkgStart", "fPkgAbsent"].forEach(id => $(id).addEventListener("input", showPkgUsage));
 $("fPkgAbsent").addEventListener("change", showPkgUsage);
 $("fPkgNew").addEventListener("click", () => {
   const cur = editing?.package; if (!cur || pkgCleared) return;
   const u = packageUsage(cur, attDocs[editing.uid], slotsOf(editing));
-  pkgHistory.push({ lessons: cur.lessons, start: cur.start, countAbsent: !!cur.countAbsent, usedBefore: cur.usedBefore ?? null, used: u ? u.used : 0, closedOn: isoDate() });
-  $("fPkgLessons").value = ""; $("fPkgStart").value = isoDate(); $("fPkgBefore").value = "0"; $("fPkgAbsent").checked = !!cur.countAbsent;
+  pkgHistory.push({ lessons: cur.lessons, start: cur.start, countAbsent: !!cur.countAbsent, used: u ? u.used : 0, closedOn: isoDate() });
+  $("fPkgLessons").value = ""; $("fPkgStart").value = isoDate(); $("fPkgAbsent").checked = !!cur.countAbsent;
   pkgCleared = true; delete $("fPkgClear").dataset.armed;
   showPkgUsage(); $("fPkgLessons").focus();
   toast("Old package saved to the history. Type the lessons in the new package, then Save changes");
@@ -611,7 +609,7 @@ $("fPkgClear").addEventListener("click", () => {
   const b = $("fPkgClear");
   if (!b.dataset.armed) { b.dataset.armed = "1"; showPkgUsage(); setTimeout(() => { delete b.dataset.armed; showPkgUsage(); }, 4000); return; }
   delete b.dataset.armed;
-  $("fPkgLessons").value = ""; $("fPkgBefore").value = ""; $("fPkgStart").value = isoDate(); $("fPkgAbsent").checked = false;
+  $("fPkgLessons").value = ""; $("fPkgStart").value = isoDate(); $("fPkgAbsent").checked = false;
   pkgCleared = true;
   showPkgUsage();
   toast("Package cleared — click Save changes to confirm");
@@ -848,7 +846,6 @@ function openModal(s) {
   $("fPkgLessons").value = s?.package?.lessons || "";
   $("fPkgStart").value = s?.package?.start || (s ? "" : isoDate());
   $("fPkgAbsent").checked = !!s?.package?.countAbsent;
-  $("fPkgBefore").value = s?.package?.usedBefore ?? "";
   delete $("fPkgClear").dataset.armed;
   showPkgUsage();
   $("emailHint").textContent = s?.authUid ? "This is the student's login email." : (s ? "No login yet. Add their email and save to send them a password-setup email." : "Leave empty if you don't have it yet. Adding it later switches on their login.");
@@ -1055,7 +1052,8 @@ async function loadHistory(s) {
   catch (e) { if (editing === s) $("histBody").innerHTML = `<tr><td class="empty">${esc(friendlyError(e))}</td></tr>`; return; }
   if (editing !== s) return;
   const rows = attRowsOf(a.docs), c = attCounts(rows);
-  $("histStats").innerHTML = `<div class="stat present"><b>${c.present}</b><span>Present</span></div><div class="stat absent"><b>${c.absent}</b><span>Absent</span></div>${c.cancelled ? `<div class="stat"><b>${c.cancelled}</b><span>Cancelled</span></div>` : ""}<div class="stat"><b>${c.rate}</b><span>Rate</span></div>${(() => { const u = packageUsage(s.package, rows, slotsOf(s)); return u ? `<div class="stat"><b>${u.used}/${u.total}</b><span>Package (${u.left} left)</span></div>` : ""; })()}`;
+  $("histStats").innerHTML = `<div class="stat present"><b>${c.present}</b><span>Present</span></div><div class="stat absent"><b>${c.absent}</b><span>Absent</span></div>${c.cancelled ? `<div class="stat"><b>${c.cancelled}</b><span>Cancelled</span></div>` : ""}<div class="stat"><b>${c.rate}</b><span>Rate</span></div>`;
+  { const u = packageUsage(s.package, rows, slotsOf(s)); $("histStats").insertAdjacentHTML("beforebegin", ""); $("histPass").innerHTML = u ? packagePass(u, { note: u.start ? `Counting from ${esc(prettyDate(u.start))}` : "" }) : ""; }
   $("histBody").innerHTML = rows.length ? rows.map(r => `<tr><td>${esc(prettyDate(r.date))}</td><td>${esc(DAY_NAMES[dayKey(r.date)])}</td><td>${statusBadge(r, esc)}</td></tr>`).join("")
     : `<tr><td class="empty">No lessons marked yet.</td></tr>`;
 }

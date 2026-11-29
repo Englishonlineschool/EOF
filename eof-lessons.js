@@ -88,26 +88,49 @@ export function teacherCity(t) {
 }
 
 // ---------- Lesson packages (lessons bought, entered by the admin) ----------
-// students/{sid}.package = { lessons: 10, start: "2026-11-01", countAbsent: false, usedBefore: 0 }
+// students/{sid}.package = { lessons: 10, start: "2026-11-01", countAbsent: false }
 // Used = lessons marked Present since `start` (a double lesson = 2); with countAbsent, Absent lessons count too.
 // Cancelled and rescheduled lessons never count.
+// State: "progress" (yellow, lessons still left) · "done" (green, every lesson used) · "over" (red, more used than bought)
 const DAYK = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const dayOf = iso => { const [y, m, d] = iso.split("-").map(Number); return DAYK[new Date(y, m - 1, d).getDay()]; };
 export function packageUsage(pkg, att, slots) {
   const total = +(pkg && pkg.lessons) || 0;
   if (!total) return null;
-  let used = +(pkg.usedBefore || 0);   // lessons of this package already used before attendance was marked on the website (entered by the admin)
+  let used = 0;
   const list = Array.isArray(att) ? att.map(r => [r.id, r]) : Object.entries(att || {});
   list.forEach(([id, x]) => {
     const d = attDate(id, x);
     if (pkg.start && d < pkg.start) return;
     if (x.status === "present" || (pkg.countAbsent && x.status === "absent")) used += +(x.lessons || slots?.[dayOf(d)]?.lessons || 1);
   });
-  return { used, total, left: Math.max(0, total - used), over: Math.max(0, used - total), start: pkg.start || "", before: +(pkg.usedBefore || 0), confirmed: pkg.usedBefore != null };
+  const state = used > total ? "over" : used === total ? "done" : "progress";
+  return { used, total, left: Math.max(0, total - used), over: Math.max(0, used - total), start: pkg.start || "", state };
 }
-// Small pill: "6/10 lessons" — amber when 1–2 left, red when finished
+const stateText = u => u.state === "over" ? `${u.over} over the package` : u.state === "done" ? "Package complete" : `${u.left} lesson${u.left === 1 ? "" : "s"} left`;
+
+// Compact counter for lists: a strip of tiny ticket segments + "6/10"
 export function packagePill(u) {
   if (!u) return "";
-  const cls = u.used >= u.total ? "done" : u.left <= 2 ? "low" : "";
-  return `<span class="pkg-pill ${cls}" title="${u.used} of ${u.total} lessons used${u.over ? ` (${u.over} over)` : ""}">${u.used}/${u.total} lessons</span>`;
+  const n = Math.min(u.total, 20), per = u.total / n, filled = Math.min(n, Math.round(Math.min(u.used, u.total) / per)), extra = Math.min(5, u.over);
+  const segs = Array.from({ length: n }, (_, i) => `<i class="${i < filled ? "on" : ""}"></i>`).join("") + Array.from({ length: extra }, () => `<i class="x"></i>`).join("");
+  return `<span class="pkg-pill s-${u.state}" title="${u.used} of ${u.total} lessons used — ${stateText(u)}"><span class="pkg-segs">${segs}</span><b>${u.used}/${u.total}</b></span>`;
+}
+
+// The "Lesson Pass": a navy ticket with a punch hole for every lesson bought, a progress ring on the stub
+export function packagePass(u, opt = {}) {
+  if (!u) return "";
+  const pct = Math.min(100, Math.round(u.used * 100 / u.total));
+  const holes = Array.from({ length: u.total }, (_, i) => `<span class="hole${i < Math.min(u.used, u.total) ? " used" : ""}" title="Lesson ${i + 1}">${i < u.used ? "✓" : i + 1}</span>`).join("") +
+    Array.from({ length: Math.min(u.over, 10) }, (_, i) => `<span class="hole extra" title="Extra lesson ${i + 1}">+</span>`).join("");
+  const chip = u.state === "over" ? `${u.over} lesson${u.over === 1 ? "" : "s"} over` : u.state === "done" ? "Complete" : `${u.left} left`;
+  return `<div class="pkg-pass s-${u.state}">
+    <div class="pass-main">
+      <div class="pass-top"><span class="pass-label">${opt.title || "LESSON PASS"}</span><span class="pass-chip">${chip}</span></div>
+      <div class="pass-count"><b>${u.used}</b><span>/ ${u.total}</span><em>lessons used</em></div>
+      <div class="pass-holes">${holes}</div>
+      ${opt.note ? `<div class="pass-note">${opt.note}</div>` : ""}
+    </div>
+    <div class="pass-stub"><div class="pass-ring" style="--p:${pct}"><span>${u.state === "over" ? "+" + u.over : pct + "%"}</span></div><small>${u.state === "done" ? "All used" : u.state === "over" ? "Overused" : "In progress"}</small></div>
+  </div>`;
 }
