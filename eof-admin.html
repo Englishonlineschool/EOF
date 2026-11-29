@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="eof-portal.css?v=27">
+<link rel="stylesheet" href="eof-portal.css?v=29">
 </head>
 <body>
 <header class="portal-top">
@@ -52,7 +52,7 @@
       </div>
       <div class="table-wrap">
         <table>
-          <thead><tr><th class="col-no">No.</th><th class="hide-sm">Student no.</th><th>Name</th><th>Level</th><th class="hide-sm">Last result</th><th class="hide-sm">Lesson days</th><th class="hide-sm">Registered</th><th>Attendance</th><th>Status</th></tr></thead>
+          <thead><tr><th class="col-no">No.</th><th class="hide-sm">Student no.</th><th>Name</th><th>Level</th><th class="hide-sm">Last result</th><th class="hide-sm">Lesson days</th><th class="hide-sm">Registered</th><th>Lessons</th><th>Status</th></tr></thead>
           <tbody id="studentBody"><tr><td colspan="9" class="empty">Loading&hellip;</td></tr></tbody>
         </table>
       </div>
@@ -464,7 +464,7 @@ import { PROGRAMMES, programmeOf, suggestedProgramme, unitsOf, passportLevelOf, 
   resultPoints, unitTestBand, rankOf, pointsEvents, completion, loadFeed, postFeed, markRead, feedItemHtml, threads, isDenied, feedCol, mountBell, syncPublicTeacher, itemDate } from "./eof-awards.js?v=4";
 import { mountChat, staffInbox, inboxBellItems } from "./eof-chat.js?v=3";
 import { canDo, finalParts, PROGRESS_CHECK_PARTS, UNIT_TEST_PARTS } from "./eof-curriculum.js?v=1";
-import { STATUS, statusLabel, statusBadge, attRowsOf, attCounts, attDate, isMakeupId, newMakeupId, toZone, TEACHER_CITIES, teacherTz, teacherCity, shortDay, packageUsage, packagePill, packagePass, totalLessons } from "./eof-lessons.js?v=8";
+import { STATUS, statusLabel, statusBadge, attRowsOf, attCounts, attDate, isMakeupId, newMakeupId, toZone, TEACHER_CITIES, teacherTz, teacherCity, shortDay, packageUsage, packagePill, packagePass, totalLessons } from "./eof-lessons.js?v=9";
 const $ = id => document.getElementById(id);
 
 let IS_TEACHER = false;   // set once we know; safe to read even while the page is still loading
@@ -575,7 +575,7 @@ function renderStudents() {
       <td class="hide-sm">${s.lastResult ? `${esc(resultSummary(s.lastResult))}<div class="hint" style="margin:0">${esc(prettyDate(s.lastResult.date))}</div>` : '<span class="hint" style="display:inline">—</span>'}</td>
       <td class="hide-sm">${esc(schedule(s))}</td>
       <td class="hide-sm">${esc(prettyDate(s.registeredOn))}</td>
-      <td>${rate(s.uid)}${s.package ? `<div style="margin-top:3px">${packagePill(pkgOf(s))}</div>` : ""}</td>
+      <td>${s.package ? packagePill(pkgOf(s)) : '<span class="hint" style="display:inline">—</span>'}</td>
       <td><span class="badge ${esc(s.status || "active")}">${esc({ active: "Active", paused: "Paused", left: "Inactive" }[s.status || "active"] || s.status)}</span></td>
     </tr>`).join("") : `<tr><td colspan="9" class="empty">${students.length ? "No students match." : "No students yet. Click “Register student” to add the first one."}</td></tr>`;
 }

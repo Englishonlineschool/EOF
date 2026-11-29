@@ -134,7 +134,7 @@ export function packagePass(u, opt = {}) {
       <div class="pass-holes">${holes}</div>
       ${opt.note ? `<div class="pass-note">${opt.note}</div>` : ""}
     </div>
-    <div class="pass-stub"><div class="pass-ring" style="--p:${pct}"><span>${u.used}/${u.total}</span></div><small>${chip}</small></div>
+    <div class="pass-stub"><div class="pass-ring" style="--p:${pct}"><img src="logo-192.png" alt="EOF"></div><small>${chip}</small></div>
   </div>`;
 }
 
