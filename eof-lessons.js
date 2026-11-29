@@ -141,7 +141,8 @@ export function packagePass(u, opt = {}) {
 // All-time total of lessons a student has had at EOF: every lesson marked Present (double = 2)
 // + the "lessons already used" entered for the current package and for earlier packages.
 export function totalLessons(s, att, slots) {
-  let n = +(s?.package?.usedBefore || 0) + (s?.packageHistory || []).reduce((t, h) => t + +(h.usedBefore || 0), 0);
+  // counted from the attendance records only: every lesson ever marked Present (double = 2)
+  let n = 0;
   const list = Array.isArray(att) ? att.map(r => [r.id, r]) : Object.entries(att || {});
   list.forEach(([id, x]) => { if (x.status === "present") n += +(x.lessons || slots?.[dayOf(attDate(id, x))]?.lessons || 1); });
   return n;
