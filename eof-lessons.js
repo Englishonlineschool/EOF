@@ -86,3 +86,28 @@ export function teacherCity(t) {
   if (t?.city) return t.city;
   const tz = teacherTz(t); const hit = TEACHER_CITIES.find(c => c[1] === tz); return hit ? hit[0] : tzCity(tz);
 }
+
+// ---------- Lesson packages (lessons bought, entered by the admin) ----------
+// students/{sid}.package = { lessons: 10, start: "2026-11-01", countAbsent: false }
+// Used = lessons marked Present since `start` (a double lesson = 2); with countAbsent, Absent lessons count too.
+// Cancelled and rescheduled lessons never count.
+const DAYK = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const dayOf = iso => { const [y, m, d] = iso.split("-").map(Number); return DAYK[new Date(y, m - 1, d).getDay()]; };
+export function packageUsage(pkg, att, slots) {
+  const total = +(pkg && pkg.lessons) || 0;
+  if (!total) return null;
+  let used = 0;
+  const list = Array.isArray(att) ? att.map(r => [r.id, r]) : Object.entries(att || {});
+  list.forEach(([id, x]) => {
+    const d = attDate(id, x);
+    if (pkg.start && d < pkg.start) return;
+    if (x.status === "present" || (pkg.countAbsent && x.status === "absent")) used += +(x.lessons || slots?.[dayOf(d)]?.lessons || 1);
+  });
+  return { used, total, left: Math.max(0, total - used), over: Math.max(0, used - total), start: pkg.start || "" };
+}
+// Small pill: "6/10 lessons" — amber when 1–2 left, red when finished
+export function packagePill(u) {
+  if (!u) return "";
+  const cls = u.used >= u.total ? "done" : u.left <= 2 ? "low" : "";
+  return `<span class="pkg-pill ${cls}" title="${u.used} of ${u.total} lessons used${u.over ? ` (${u.over} over)` : ""}">${u.used}/${u.total} lessons</span>`;
+}

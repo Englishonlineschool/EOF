@@ -521,3 +521,12 @@ tr.row-moved td:not(:last-child){opacity:.55;}
 /* Typed lesson times (no long scrolling list) */
 .input.t-in{max-width:120px;font-variant-numeric:tabular-nums;letter-spacing:.02em;}
 .input.t-in.bad{border-color:var(--red);background:#FFF5F4;}
+/* Lesson packages (Nov 2026) */
+.pkg-pill{display:inline-block;font-size:11px;font-weight:700;background:#E7F5EC;color:#0F6B3B;border-radius:999px;padding:1px 8px;white-space:nowrap;vertical-align:1px;}
+.pkg-pill.low{background:#FFF3DD;color:#8A5A00;}
+.pkg-pill.done{background:#FDE8E6;color:#B92C21;}
+.pkg-box{background:#F7F8FB;border-radius:10px;padding:10px 12px;font-size:14px;margin:0 0 10px;}
+.pkg-card{background:#F7F8FB;border-radius:12px;padding:12px 14px;margin:0 0 14px;}
+.pkg-head{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:15px;}
+.pkg-bar{height:10px;background:#E3E8F2;border-radius:999px;overflow:hidden;margin-top:8px;}
+.pkg-bar i{display:block;height:100%;background:linear-gradient(90deg,#3A57AB,#16264D);border-radius:999px;}

@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="eof-portal.css?v=22">
+<link rel="stylesheet" href="eof-portal.css?v=23">
 </head>
 <body>
 <header class="portal-top">
@@ -109,6 +109,7 @@
 
     <section class="card">
       <h2>My attendance</h2>
+      <div class="pkg-card hidden" id="pkgCard"></div>
       <div class="stats">
         <div class="stat present"><b id="sPresent">0</b><span>Present</span></div>
         <div class="stat absent"><b id="sAbsent">0</b><span>Absent</span></div>
@@ -138,7 +139,7 @@ import { downloadAgreement, AGREEMENT_LANGS } from "./eof-agreement.js?v=1";
 import { PROGRAMMES, programmeOf, unitsOf, passportLevelOf, PASSPORT_LEVELS, PASSPORT_LEVEL_LABELS, BADGES, BADGE, STAMPS, rankOf, pointsEvents, completion,
   feedCol, byNewest, loadFeed, postReply, markRead, feedItemHtml, threads, isDenied, mountBell, findPublicTeacher, titled, weekSlots, unitTestBand, resultPoints } from "./eof-awards.js?v=4";
 import { canDo } from "./eof-curriculum.js?v=1";
-import { attRowsOf, attCounts, statusBadge, shortDay } from "./eof-lessons.js?v=2";
+import { attRowsOf, attCounts, statusBadge, shortDay, packageUsage } from "./eof-lessons.js?v=3";
 import { nowIn } from "./eof-awards.js?v=4";
 import { mountChat, studentInbox, inboxBellItems } from "./eof-chat.js?v=3";
 import { askAlerts, alertsState } from "./eof-awards.js?v=4";
@@ -218,6 +219,12 @@ else {
       attRows = rows;
       const ac = attCounts(rows), today = nowIn(s.tz).iso;
       $("sPresent").textContent = ac.present; $("sAbsent").textContent = ac.absent;
+      // Lesson package: how many of the lessons bought have been used
+      { const slotsMap = Object.fromEntries(weekSlots(s).map(x => [x.day, x])), u = packageUsage(s.package, rows, slotsMap);
+        $("pkgCard").classList.toggle("hidden", !u);
+        if (u) $("pkgCard").innerHTML = `<div class="pkg-head"><b>My lesson package</b><span><b>${u.used}</b> of <b>${u.total}</b> lessons used</span></div>
+          <div class="pkg-bar"><i style="width:${Math.min(100, Math.round(u.used * 100 / u.total))}%"></i></div>
+          <div class="hint" style="margin:6px 0 0">${u.left ? `${u.left} lesson${u.left === 1 ? "" : "s"} left${u.left <= 2 ? " — please speak to the school about your next package." : "."}` : "Your package is complete — please speak to the school about your next package."}${u.start ? ` Counting from ${esc(prettyDate(u.start))}.` : ""}</div>`; }
       $("sRate").textContent = ac.rate;
       // Past and today's lessons (future make-ups and moved lessons are shown in My timetable)
       const shown = rows.filter(r => r.date <= today && (r.status || !r.makeup));

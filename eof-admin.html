@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="eof-portal.css?v=22">
+<link rel="stylesheet" href="eof-portal.css?v=23">
 </head>
 <body>
 <header class="portal-top">
@@ -255,6 +255,18 @@
           <select class="input" id="fStatus"><option value="active">Active</option><option value="paused">Paused</option><option value="left">Inactive</option></select></div>
       </div>
 
+      <div class="admin-only" id="packageSec">
+      <h3 class="form-sec">Lesson package</h3>
+      <div class="grid-2">
+        <div class="field"><label for="fPkgLessons">Lessons bought</label><input class="input" id="fPkgLessons" type="number" min="1" max="500" step="1" placeholder="e.g. 10"><div class="hint">Leave empty if the student has no package.</div></div>
+        <div class="field"><label for="fPkgStart">Count lessons from</label><input class="input" id="fPkgStart" type="date"><div class="hint">Lessons marked Present from this date are counted (a double lesson = 2).</div></div>
+      </div>
+      <label class="check-line" style="margin:0 0 8px"><input type="checkbox" id="fPkgAbsent"> Absences also use up a lesson</label>
+      <div class="pkg-box" id="fPkgUsage"></div>
+      <button type="button" class="btn btn-ghost btn-sm" id="fPkgNew">Start a new package</button> <span class="hint" style="display:inline">Keeps the current one in the package history.</span>
+      <div class="hint" id="fPkgHistory" style="margin-top:6px"></div>
+      </div>
+
       <h3 class="form-sec">Parent / guardian <span class="hint" style="display:inline;font-family:Poppins,sans-serif;font-weight:400">— for students under 18</span></h3>
       <div class="grid-2">
         <div class="field"><label for="fParentName">Name and surname</label><input class="input" id="fParentName" autocomplete="off"></div>
@@ -445,7 +457,7 @@ import { PROGRAMMES, programmeOf, suggestedProgramme, unitsOf, passportLevelOf, 
   resultPoints, unitTestBand, rankOf, pointsEvents, completion, loadFeed, postFeed, markRead, feedItemHtml, threads, isDenied, feedCol, mountBell, syncPublicTeacher, itemDate } from "./eof-awards.js?v=4";
 import { mountChat, staffInbox, inboxBellItems } from "./eof-chat.js?v=3";
 import { canDo, finalParts, PROGRESS_CHECK_PARTS, UNIT_TEST_PARTS } from "./eof-curriculum.js?v=1";
-import { STATUS, statusLabel, statusBadge, attRowsOf, attCounts, attDate, isMakeupId, newMakeupId, toZone, TEACHER_CITIES, teacherTz, teacherCity, shortDay } from "./eof-lessons.js?v=2";
+import { STATUS, statusLabel, statusBadge, attRowsOf, attCounts, attDate, isMakeupId, newMakeupId, toZone, TEACHER_CITIES, teacherTz, teacherCity, shortDay, packageUsage, packagePill } from "./eof-lessons.js?v=3";
 const $ = id => document.getElementById(id);
 
 let IS_TEACHER = false;   // set once we know; safe to read even while the page is still loading
@@ -556,10 +568,31 @@ function renderStudents() {
       <td class="hide-sm">${s.lastResult ? `${esc(resultSummary(s.lastResult))}<div class="hint" style="margin:0">${esc(prettyDate(s.lastResult.date))}</div>` : '<span class="hint" style="display:inline">—</span>'}</td>
       <td class="hide-sm">${esc(schedule(s))}</td>
       <td class="hide-sm">${esc(prettyDate(s.registeredOn))}</td>
-      <td>${rate(s.uid)}</td>
+      <td>${rate(s.uid)}${s.package ? `<div style="margin-top:3px">${packagePill(pkgOf(s))}</div>` : ""}</td>
       <td><span class="badge ${esc(s.status || "active")}">${esc({ active: "Active", paused: "Paused", left: "Inactive" }[s.status || "active"] || s.status)}</span></td>
     </tr>`).join("") : `<tr><td colspan="9" class="empty">${students.length ? "No students match." : "No students yet. Click “Register student” to add the first one."}</td></tr>`;
 }
+// ---------- Lesson package (lessons bought) ----------
+const pkgOf = s => packageUsage(s.package, attDocs[s.uid], slotsOf(s));
+let pkgHistory = [], pkgCleared = false;
+function showPkgUsage() {
+  const pl = Math.round(+$("fPkgLessons").value || 0);
+  const u = editing && pl > 0 ? packageUsage({ lessons: pl, start: $("fPkgStart").value, countAbsent: $("fPkgAbsent").checked }, attDocs[editing.uid], slotsOf(editing)) : null;
+  $("fPkgUsage").innerHTML = u ? `${packagePill(u)} <b>${u.used}</b> of <b>${u.total}</b> lessons used · <b>${u.left}</b> left${u.over ? ` · <span style="color:var(--red-dark)">${u.over} over the package</span>` : ""}` : (pl > 0 ? "Saved with the student — lessons are counted once attendance is marked." : "No package yet.");
+  $("fPkgNew").classList.toggle("hidden", !editing || !editing.package || pkgCleared);
+  $("fPkgHistory").innerHTML = pkgHistory.length ? "Earlier packages: " + pkgHistory.map(h => `${esc(prettyDate(h.start))} – ${esc(prettyDate(h.closedOn))}: ${h.used}/${h.lessons}`).join(" · ") : "";
+}
+["fPkgLessons", "fPkgStart", "fPkgAbsent"].forEach(id => $(id).addEventListener("input", showPkgUsage));
+$("fPkgAbsent").addEventListener("change", showPkgUsage);
+$("fPkgNew").addEventListener("click", () => {
+  const cur = editing?.package; if (!cur || pkgCleared) return;
+  const u = packageUsage(cur, attDocs[editing.uid], slotsOf(editing));
+  pkgHistory.push({ lessons: cur.lessons, start: cur.start, countAbsent: !!cur.countAbsent, used: u ? u.used : 0, closedOn: isoDate() });
+  $("fPkgLessons").value = ""; $("fPkgStart").value = isoDate(); $("fPkgAbsent").checked = !!cur.countAbsent;
+  pkgCleared = true;
+  showPkgUsage(); $("fPkgLessons").focus();
+  toast("Type the number of lessons in the new package, then Save changes");
+});
 $("search").addEventListener("input", renderStudents);
 $("statusFilter").addEventListener("change", renderStudents);
 $("studentBody").addEventListener("click", e => {
@@ -788,6 +821,11 @@ function openModal(s) {
   $("fEmail").disabled = !!s?.authUid;
   $("fNotify").checked = s?.emailNotify !== false;
   $("fRemind").checked = s?.remindEmail !== false;
+  pkgHistory = (s?.packageHistory || []).slice(); pkgCleared = false;
+  $("fPkgLessons").value = s?.package?.lessons || "";
+  $("fPkgStart").value = s?.package?.start || (s ? "" : isoDate());
+  $("fPkgAbsent").checked = !!s?.package?.countAbsent;
+  showPkgUsage();
   $("emailHint").textContent = s?.authUid ? "This is the student's login email." : (s ? "No login yet. Add their email and save to send them a password-setup email." : "Leave empty if you don't have it yet. Adding it later switches on their login.");
   $("deleteBtn").textContent = "Delete student"; delete $("deleteBtn").dataset.armed;
   $("fPhone").value = "";
@@ -898,6 +936,9 @@ $("studentForm").addEventListener("submit", async e => {
   if (ADMIN) {
     data.emailNotify = $("fNotify").checked;
     data.remindEmail = $("fRemind").checked;
+    const pl = Math.round(+$("fPkgLessons").value || 0);
+    data.package = pl > 0 ? { lessons: pl, start: $("fPkgStart").value || isoDate(), countAbsent: $("fPkgAbsent").checked } : null;
+    data.packageHistory = pkgHistory;
     const refName = $("fRef").value.trim(), hit = refName ? students.find(x => x !== editing && fold(x.name) === fold(refName)) : null;
     data.referredBy = refName ? { name: hit ? hit.name : refName, sid: hit ? hit.uid : null } : null;
     data.agreement = formAgreement();
@@ -990,7 +1031,7 @@ async function loadHistory(s) {
   catch (e) { if (editing === s) $("histBody").innerHTML = `<tr><td class="empty">${esc(friendlyError(e))}</td></tr>`; return; }
   if (editing !== s) return;
   const rows = attRowsOf(a.docs), c = attCounts(rows);
-  $("histStats").innerHTML = `<div class="stat present"><b>${c.present}</b><span>Present</span></div><div class="stat absent"><b>${c.absent}</b><span>Absent</span></div>${c.cancelled ? `<div class="stat"><b>${c.cancelled}</b><span>Cancelled</span></div>` : ""}<div class="stat"><b>${c.rate}</b><span>Rate</span></div>`;
+  $("histStats").innerHTML = `<div class="stat present"><b>${c.present}</b><span>Present</span></div><div class="stat absent"><b>${c.absent}</b><span>Absent</span></div>${c.cancelled ? `<div class="stat"><b>${c.cancelled}</b><span>Cancelled</span></div>` : ""}<div class="stat"><b>${c.rate}</b><span>Rate</span></div>${(() => { const u = packageUsage(s.package, rows, slotsOf(s)); return u ? `<div class="stat"><b>${u.used}/${u.total}</b><span>Package (${u.left} left)</span></div>` : ""; })()}`;
   $("histBody").innerHTML = rows.length ? rows.map(r => `<tr><td>${esc(prettyDate(r.date))}</td><td>${esc(DAY_NAMES[dayKey(r.date)])}</td><td>${statusBadge(r, esc)}</td></tr>`).join("")
     : `<tr><td class="empty">No lessons marked yet.</td></tr>`;
 }
@@ -2015,7 +2056,7 @@ async function renderAttendance() {
       </div>`;
     return `<tr data-i="${i}" class="${st === "rescheduled" ? "row-moved" : st === "cancelled" ? "row-cancelled" : ""}">
       <td class="col-no">${i + 1}</td>
-      <td><b>${esc(s.name)}</b><div class="hint" style="margin:0">${esc(s.studentNumber)}</div>${tag}${mobileTime(r)}</td>
+      <td><b>${esc(s.name)}</b><div class="hint" style="margin:0">${esc(s.studentNumber)}${s.package ? " " + packagePill(pkgOf(s)) : ""}</div>${tag}${mobileTime(r)}</td>
       <td class="hide-sm"><span class="level-pill">${esc(s.level)}</span></td>
       <td class="hide-sm">${timeCell(r, date)}${other}</td>
       <td><div class="len-toggle" role="group" aria-label="Single or double lesson">
@@ -2046,7 +2087,7 @@ $("attBody").addEventListener("click", async e => {
     if (len === prevLen) return;
     tr.querySelectorAll(".len-btn").forEach(x => x.classList.toggle("on", x === lb));
     if (!r.makeup && !tr.querySelector(".att-btn.on")) return;          // not marked yet: saved together with the mark
-    try { await setDoc(ref, { lessons: len }, { merge: true }); cacheAtt(uid, r.id, { lessons: len }); r.len = len; }
+    try { await setDoc(ref, { lessons: len }, { merge: true }); cacheAtt(uid, r.id, { lessons: len }); r.len = len; const pill = tr.querySelector(".pkg-pill"); if (pill) pill.outerHTML = packagePill(pkgOf(r.s)); }
     catch (ex) { tr.querySelectorAll(".len-btn").forEach(x => x.classList.toggle("on", +x.dataset.len === prevLen)); toast(friendlyError(ex), "bad"); }
     return;
   }
@@ -2064,6 +2105,7 @@ $("attBody").addEventListener("click", async e => {
     r.att = { ...(r.att || {}), status: next };
     bumpStats(uid, prev, next);
     renderStudents();
+    const pill = tr.querySelector(".pkg-pill"); if (pill) pill.outerHTML = packagePill(pkgOf(r.s));
   } catch (ex) {
     tr.querySelectorAll(".att-btn").forEach(x => x.classList.toggle("on", x.dataset.mark === prev));
     tr.classList.toggle("row-cancelled", prev === "cancelled");
