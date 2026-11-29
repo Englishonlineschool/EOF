@@ -88,7 +88,8 @@ export function teacherCity(t) {
 }
 
 // ---------- Lesson packages (lessons bought, entered by the admin) ----------
-// students/{sid}.package = { lessons: 10, start: "2026-11-01", countAbsent: false }
+// students/{sid}.package = { lessons: 10, start: "2026-11-01", countAbsent: false, usedBefore: 3 }
+// Used = lessons already used (entered by the admin) + lessons marked Present since `start`.
 // Used = lessons marked Present since `start` (a double lesson = 2); with countAbsent, Absent lessons count too.
 // Cancelled and rescheduled lessons never count.
 // State: "progress" (yellow, lessons still left) · "done" (green, every lesson used) · "over" (red, more used than bought)
@@ -97,7 +98,8 @@ const dayOf = iso => { const [y, m, d] = iso.split("-").map(Number); return DAYK
 export function packageUsage(pkg, att, slots) {
   const total = +(pkg && pkg.lessons) || 0;
   if (!total) return null;
-  let used = 0;
+  const before = Math.max(0, Math.round(+(pkg.usedBefore || 0)));
+  let used = before;
   const list = Array.isArray(att) ? att.map(r => [r.id, r]) : Object.entries(att || {});
   list.forEach(([id, x]) => {
     const d = attDate(id, x);
@@ -105,7 +107,7 @@ export function packageUsage(pkg, att, slots) {
     if (x.status === "present" || (pkg.countAbsent && x.status === "absent")) used += +(x.lessons || slots?.[dayOf(d)]?.lessons || 1);
   });
   const state = used > total ? "over" : used === total ? "done" : "progress";
-  return { used, total, left: Math.max(0, total - used), over: Math.max(0, used - total), start: pkg.start || "", state };
+  return { used, total, left: Math.max(0, total - used), over: Math.max(0, used - total), start: pkg.start || "", state, before };
 }
 const stateText = u => u.state === "over" ? `${u.over} over the package` : u.state === "done" ? "Package complete" : `${u.left} lesson${u.left === 1 ? "" : "s"} left`;
 
@@ -127,7 +129,7 @@ export function packagePass(u, opt = {}) {
   return `<div class="pkg-pass s-${u.state}">
     <div class="pass-main">
       <div class="pass-top"><span class="pass-label">${opt.title || "LESSON PASS"}</span><span class="pass-chip">${chip}</span></div>
-      <div class="pass-count"><b>${u.used}</b><span>/ ${u.total}</span><em>lessons used</em></div>
+      <div class="pass-count"><b>${u.used}</b><span>/ ${u.total}</span><em>lessons used${u.before ? ` · ${u.before} earlier + ${u.used - u.before} marked` : ""}</em></div>
       <div class="pass-holes">${holes}</div>
       ${opt.note ? `<div class="pass-note">${opt.note}</div>` : ""}
     </div>
