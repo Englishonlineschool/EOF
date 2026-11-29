@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="eof-portal.css?v=29">
+<link rel="stylesheet" href="eof-portal.css?v=30">
 </head>
 <body>
 <header class="portal-top">
@@ -212,6 +212,7 @@
         <label class="btn btn-ghost btn-sm admin-only" for="sPhotoFile">Upload photo</label>
         <input type="file" id="sPhotoFile" accept="image/*" hidden>
         <button class="linkbtn admin-only" type="button" id="sPhotoRemove">Remove photo</button>
+        <button class="btn btn-ghost btn-sm admin-only" type="button" id="sAvatarBtn">Choose avatar</button>
         <p class="hint admin-only">Square photos work best. It's resized automatically.</p>
       </div>
     </div>
@@ -221,6 +222,7 @@
       <div class="grid-2">
         <div class="field"><label for="fName">Full name</label><input class="input" id="fName" autocomplete="off" required></div>
         <div class="field"><label for="fDob">Date of birth</label><input class="input" id="fDob" autocomplete="off" type="date"></div>
+        <div class="field"><label>Gender</label><div class="seg-gender" id="fGender"><label><input type="radio" name="fGender" value="female"> Female</label><label><input type="radio" name="fGender" value="male"> Male</label></div></div>
         <div class="field"><label for="fEmail">Email (used to log in)</label><input class="input" id="fEmail" autocomplete="off" type="email" placeholder="Optional — add later"><div class="hint" id="emailHint">Leave empty if you don't have it yet. Adding it later switches on their login.</div>
           <label class="check-line admin-only" style="margin:8px 0 0"><input type="checkbox" id="fNotify" checked> Email notifications (new messages, badges, results)</label>
           <label class="check-line admin-only" style="margin:4px 0 0"><input type="checkbox" id="fRemind" checked> Lesson reminders by email (morning + 10 min before)</label></div>
@@ -464,6 +466,7 @@ import { PROGRAMMES, programmeOf, suggestedProgramme, unitsOf, passportLevelOf, 
   resultPoints, unitTestBand, rankOf, pointsEvents, completion, loadFeed, postFeed, markRead, feedItemHtml, threads, isDenied, feedCol, mountBell, syncPublicTeacher, itemDate } from "./eof-awards.js?v=4";
 import { mountChat, staffInbox, inboxBellItems } from "./eof-chat.js?v=3";
 import { canDo, finalParts, PROGRESS_CHECK_PARTS, UNIT_TEST_PARTS } from "./eof-curriculum.js?v=1";
+import { avatarFor, avatarUrl, avatarJpeg, openAvatarPicker } from "./eof-avatars.js?v=1";
 import { STATUS, statusLabel, statusBadge, attRowsOf, attCounts, attDate, isMakeupId, newMakeupId, toZone, TEACHER_CITIES, teacherTz, teacherCity, shortDay, packageUsage, packagePill, packagePass, totalLessons } from "./eof-lessons.js?v=9";
 const $ = id => document.getElementById(id);
 
@@ -894,7 +897,7 @@ function openModal(s) {
   $("resultForm").classList.add("hidden");
   setMTab(s && TEACHER ? "progress" : "details");
   $("sPhotoRow").classList.toggle("hidden", !s);
-  showPhoto("sPhotoBox", null, s?.name);
+  showPhoto("sPhotoBox", null, s?.name, s); setGender(s?.gender || "");
   if (s) { loadHistory(s); loadResults(s).then(() => loadProgressTab(s)); loadStudentPhoto(s); warmUp(); }
   $("studentModal").classList.remove("hidden");
   if (!TEACHER) setTimeout(() => $("fName").focus(), 50);
@@ -957,7 +960,8 @@ $("studentForm").addEventListener("submit", async e => {
     country: findCountry($("fCountry").value) || $("fCountry").value.trim(),
     school: $("fSchool").value.trim(),
     occupation: $("fJob").value.trim(),
-    parentName: $("fParentName").value.trim()
+    parentName: $("fParentName").value.trim(),
+    gender: genderVal()
   };
   if (ADMIN) {
     data.emailNotify = $("fNotify").checked;
@@ -1796,7 +1800,8 @@ $("cardBtn").addEventListener("click", async () => {
   try {
     const a = await getDocs(collection(db, "students", s.uid, "attendance"));
     const att = attRowsOf(a.docs);
-    await downloadStudentCard(ADMIN ? { ...s, ...contact, photo: studentPhoto } : { ...s, photo: studentPhoto }, att, resultRows);
+    const photo = studentPhoto || (avatarFor(s) ? await avatarJpeg(avatarFor(s)) : null);
+    await downloadStudentCard(ADMIN ? { ...s, ...contact, photo } : { ...s, photo }, att, resultRows);
   } catch (ex) { console.error(ex); toast("Couldn't create the PDF. Please try again.", "bad"); }
   b.disabled = false; b.textContent = label;
 });
@@ -1853,7 +1858,9 @@ $("teacherBody").addEventListener("click", async e => {
 // ---------- Photos (stored small, inside the database) ----------
 let studentPhoto = null;
 const initials = n => String(n || "").split(/\s+/).filter(w => w && !/^(Mr|Ms|Mrs|Dr)\.?$/i.test(w)).slice(0, 2).map(w => w[0]).join("").toUpperCase() || "?";
-function showPhoto(id, data, name) { $(id).innerHTML = data ? `<img src="${data}" alt="">` : `<span class="ph-initials">${esc(initials(name))}</span>`; }
+function showPhoto(id, data, name, s) { const av = !data && s ? avatarFor(s) : null; $(id).innerHTML = data ? `<img src="${data}" alt="">` : av ? `<img class="is-avatar" src="${avatarUrl(av)}" alt="">` : `<span class="ph-initials">${esc(initials(name))}</span>`; }
+const genderVal = () => document.querySelector('input[name="fGender"]:checked')?.value || "";
+function setGender(g) { document.querySelectorAll('input[name="fGender"]').forEach(r => r.checked = r.value === g); }
 function resizePhoto(file, size = 360) {
   return new Promise((resolve, reject) => {
     const img = new Image();
@@ -1870,16 +1877,26 @@ function resizePhoto(file, size = 360) {
 }
 async function loadStudentPhoto(s) {
   studentPhoto = null;
-  try { const p = await getDoc(doc(db, "students", s.uid, "media", "photo")); if (editing !== s) return; studentPhoto = p.exists() ? p.data().data : null; showPhoto("sPhotoBox", studentPhoto, s.name); } catch (e) { }
+  try { const p = await getDoc(doc(db, "students", s.uid, "media", "photo")); if (editing !== s) return; studentPhoto = p.exists() ? p.data().data : null; showPhoto("sPhotoBox", studentPhoto, s.name, s); } catch (e) { }
 }
 $("sPhotoFile").addEventListener("change", async e => {
   const f = e.target.files[0]; e.target.value = ""; const s = editing; if (!f || !s) return;
-  try { const data = await resizePhoto(f); await setDoc(doc(db, "students", s.uid, "media", "photo"), { data, updatedAt: serverTimestamp() }); studentPhoto = data; showPhoto("sPhotoBox", data, s.name); toast("Photo saved"); }
+  try { const data = await resizePhoto(f); await setDoc(doc(db, "students", s.uid, "media", "photo"), { data, updatedAt: serverTimestamp() }); studentPhoto = data; showPhoto("sPhotoBox", data, s.name, s); toast("Photo saved"); }
   catch (ex) { toast(ex.message || friendlyError(ex), "bad"); }
 });
 $("sPhotoRemove").addEventListener("click", async () => {
   const s = editing; if (!s) return;
-  try { await deleteDoc(doc(db, "students", s.uid, "media", "photo")); studentPhoto = null; showPhoto("sPhotoBox", null, s.name); toast("Photo removed"); } catch (ex) { toast(friendlyError(ex), "bad"); }
+  try { await deleteDoc(doc(db, "students", s.uid, "media", "photo")); studentPhoto = null; showPhoto("sPhotoBox", null, s.name, s); toast("Photo removed"); } catch (ex) { toast(friendlyError(ex), "bad"); }
+});
+$("fGender").addEventListener("change", () => { const s = editing; if (s && !studentPhoto) showPhoto("sPhotoBox", null, s.name, { ...s, gender: genderVal() }); });
+$("sAvatarBtn").addEventListener("click", () => {
+  const s = editing; if (!s) return;
+  openAvatarPicker({ gender: genderVal() || s.gender, current: avatarFor({ ...s, gender: genderVal() || s.gender }), title: `Avatar for ${esc((s.name || "").split(" ")[0])}`,
+    onPick: async ({ gender, avatar }) => {
+      try { await updateDoc(doc(db, "students", s.uid), { gender, avatar }); } catch (ex) { toast(friendlyError(ex), "bad"); throw ex; }
+      s.gender = gender; s.avatar = avatar; setGender(gender); showPhoto("sPhotoBox", studentPhoto, s.name, s);
+      toast(studentPhoto ? "Avatar saved. The uploaded photo is still shown while it's there." : "Avatar saved");
+    } });
 });
 $("tPhotoFile").addEventListener("change", async e => {
   const f = e.target.files[0]; e.target.value = ""; const t = profile; if (!f || !t) return;

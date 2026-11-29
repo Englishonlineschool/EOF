@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="eof-portal.css?v=29">
+<link rel="stylesheet" href="eof-portal.css?v=30">
 </head>
 <body>
 <header class="portal-top">
@@ -40,7 +40,7 @@
         <div id="heroPts"></div>
       </div>
       <div style="display:flex;flex-direction:column;gap:10px;align-items:stretch">
-        <div class="idcard"><img class="id-photo hidden" id="idPhoto" alt=""><small>Student number</small><strong id="studentNo"></strong></div>
+        <div class="idcard"><img class="id-photo hidden" id="idPhoto" alt=""><button class="linkbtn av-change hidden" type="button" id="avatarBtn">Change my avatar</button><small>Student number</small><strong id="studentNo"></strong></div>
         <button class="btn btn-primary" id="cardBtn" type="button">Download my student card (PDF)</button>
       </div>
     </section>
@@ -141,6 +141,7 @@ import { PROGRAMMES, programmeOf, unitsOf, passportLevelOf, PASSPORT_LEVELS, PAS
 import { canDo } from "./eof-curriculum.js?v=1";
 import { attRowsOf, attCounts, statusBadge, shortDay, packageUsage, packagePass } from "./eof-lessons.js?v=9";
 import { nowIn } from "./eof-awards.js?v=4";
+import { avatarFor, avatarUrl, avatarJpeg, openAvatarPicker } from "./eof-avatars.js?v=1";
 import { mountChat, studentInbox, inboxBellItems } from "./eof-chat.js?v=3";
 import { askAlerts, alertsState } from "./eof-awards.js?v=4";
 let teacherLabel = "", teacherPhoto = null, chatUI = null, chatTid = null, inboxRows = [];
@@ -171,7 +172,8 @@ else {
       const c = await getDoc(doc(db, "students", snap.id, "private", "contact")).catch(() => null);
       if (c && c.exists()) { s.phone = c.data().phone || s.phone || ""; s.parentPhone = c.data().parentPhone || s.parentPhone || ""; }
       const ph = await getDoc(doc(db, "students", snap.id, "media", "photo")).catch(() => null);
-      if (ph && ph.exists() && ph.data().data) { s.photo = ph.data().data; $("idPhoto").src = s.photo; $("idPhoto").classList.remove("hidden"); }
+      if (ph && ph.exists() && ph.data().data) s.photo = ph.data().data;
+      showMyPicture(s);
       $("firstName").textContent = (s.name || "").split(" ")[0] || "Student";
       $("courseLine").textContent = s.course ? s.course : "Welcome to your student portal.";
       $("studentNo").textContent = s.studentNumber || "—";
@@ -488,10 +490,27 @@ $("resultList").addEventListener("click", async e => {
   b.disabled = false; b.textContent = label;
 });
 
+// Profile picture: the uploaded photo if there is one, otherwise the avatar the student chose
+function showMyPicture(s) {
+  const av = avatarFor(s), src = s.photo || (av ? avatarUrl(av) : null);
+  if (src) { $("idPhoto").src = src; $("idPhoto").classList.remove("hidden"); } else $("idPhoto").classList.add("hidden");
+  $("avatarBtn").textContent = av || s.photo ? "Change my avatar" : "Choose my avatar";
+  $("avatarBtn").classList.remove("hidden");
+}
+$("avatarBtn").addEventListener("click", () => {
+  if (!me) return;
+  openAvatarPicker({ gender: me.gender, current: avatarFor(me), onPick: async ({ gender, avatar }) => {
+    try { await updateDoc(doc(db, "students", sid), { gender, avatar }); }
+    catch (e) { console.error(e); toast("Couldn't save your avatar. Please try again.", "bad"); throw e; }
+    me.gender = gender; me.avatar = avatar; showMyPicture(me);
+    toast(me.photo ? "Avatar saved. Your photo is shown while the school keeps it on file." : "Your new avatar is saved.");
+  } });
+});
+
 $("cardBtn").addEventListener("click", async () => {
   if (!me) return;
   const b = $("cardBtn"), label = b.textContent; b.disabled = true; b.textContent = "Preparing your PDF…";
-  try { await downloadStudentCard(me, attRows, results); toast("Your student card has been downloaded."); }
+  try { const photo = me.photo || (avatarFor(me) ? await avatarJpeg(avatarFor(me)) : null); await downloadStudentCard({ ...me, photo }, attRows, results); toast("Your student card has been downloaded."); }
   catch (e) { console.error(e); toast("Couldn't create the PDF. Please try again.", "bad"); }
   b.disabled = false; b.textContent = label;
 });
