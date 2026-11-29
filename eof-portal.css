@@ -530,3 +530,6 @@ tr.row-moved td:not(:last-child){opacity:.55;}
 .pkg-head{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:15px;}
 .pkg-bar{height:10px;background:#E3E8F2;border-radius:999px;overflow:hidden;margin-top:8px;}
 .pkg-bar i{display:block;height:100%;background:linear-gradient(90deg,#3A57AB,#16264D);border-radius:999px;}
+.pkg-ask{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:2px 0 4px;}
+.pkg-ask.need{border-color:#F0C46A;background:#FFF8EA;}
+.pkg-actions{display:flex;gap:8px;flex-wrap:wrap;}
