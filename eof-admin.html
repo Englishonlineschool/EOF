@@ -50,7 +50,6 @@
         <span style="flex:1"></span>
         <button class="btn btn-primary" id="addBtn" type="button">+ Register student</button>
       </div>
-      <div class="notice admin-only hidden" id="pkgCheck" style="margin-bottom:12px"></div>
       <div class="table-wrap">
         <table>
           <thead><tr><th class="col-no">No.</th><th class="hide-sm">Student no.</th><th>Name</th><th>Level</th><th class="hide-sm">Last result</th><th class="hide-sm">Lesson days</th><th class="hide-sm">Registered</th><th>Attendance</th><th>Status</th></tr></thead>
@@ -260,12 +259,8 @@
       <h3 class="form-sec">Lesson package</h3>
       <div class="grid-2">
         <div class="field"><label for="fPkgLessons">Lessons bought</label><input class="input" id="fPkgLessons" type="number" min="1" max="500" step="1" placeholder="e.g. 10"><div class="hint">Leave empty if the student has no package.</div></div>
-        <div class="field"><label for="fPkgStart">Count lessons from</label><input class="input" id="fPkgStart" type="date"><div class="hint">Lessons marked Present from this date are counted (a double lesson = 2).</div></div>
-      </div>
-      <div class="pkg-ask" id="fPkgAsk">
-        <label for="fPkgBefore"><b>How many lessons of this package have already been used?</b></label>
-        <div class="hint" id="fPkgAskHint" style="margin:2px 0 8px"></div>
-        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><input class="input" id="fPkgBefore" type="number" min="0" max="500" step="1" style="max-width:110px" placeholder="0"><span class="hint" style="display:inline;margin:0">lesson(s) used before attendance was marked on the website</span></div>
+        <div class="field"><label for="fPkgBefore">Lessons already used</label><input class="input" id="fPkgBefore" type="number" min="0" max="500" step="1" placeholder="0"><div class="hint">Lessons of this package taught before attendance was marked on the website.</div></div>
+        <div class="field"><label for="fPkgStart">Count lessons from</label><input class="input" id="fPkgStart" type="date"><div class="hint">Lessons marked Present from this date are added (a double lesson = 2).</div></div>
       </div>
       <label class="check-line" style="margin:8px 0 8px"><input type="checkbox" id="fPkgAbsent"> Absences also use up a lesson</label>
       <div class="pkg-box" id="fPkgUsage"></div>
@@ -565,7 +560,6 @@ function refText(s) {
 }
 const refLine = s => { const t = refText(s); return t ? `<div class="ref-line">${esc(t)}</div>` : ""; };
 function renderStudents() {
-  renderPkgCheck();
   const q = $("search").value.trim().toLowerCase();
   const f = $("statusFilter").value;
   const list = students.filter(s => (f === "all" || (s.status || "active") === f) &&
@@ -589,17 +583,11 @@ let pkgHistory = [], pkgCleared = false;
 const formPkg = () => {
   const pl = Math.round(+$("fPkgLessons").value || 0); if (!(pl > 0)) return null;
   const b = $("fPkgBefore").value.trim();
-  return { lessons: pl, start: $("fPkgStart").value || isoDate(), countAbsent: $("fPkgAbsent").checked, usedBefore: b === "" ? null : Math.max(0, Math.round(+b || 0)) };
+  return { lessons: pl, start: $("fPkgStart").value || isoDate(), countAbsent: $("fPkgAbsent").checked, usedBefore: Math.max(0, Math.round(+b || 0)) };
 };
 function showPkgUsage() {
   const pk = formPkg(), hasCur = !!(editing && editing.package && !pkgCleared);
-  const fromAtt = editing && pk ? packageUsage({ ...pk, usedBefore: 0 }, attDocs[editing.uid], slotsOf(editing)) : null;
   const u = editing && pk ? packageUsage(pk, attDocs[editing.uid], slotsOf(editing)) : null;
-  // Ask how many lessons were already used whenever a package is set and the answer isn't saved yet
-  $("fPkgAsk").classList.toggle("hidden", !pk);
-  $("fPkgAsk").classList.toggle("need", !!pk && pk.usedBefore == null);
-  $("fPkgAskHint").innerHTML = pk ? (fromAtt ? `The website's attendance shows <b>${fromAtt.used}</b> lesson${fromAtt.used === 1 ? "" : "s"} marked Present since ${esc(prettyDate(pk.start))}. ` : "") +
-    (pk.usedBefore == null ? "<b>Please answer:</b> if some lessons of this package were taught before you started marking attendance here, type how many — otherwise type 0." : "These are added to the attendance count.") : "";
   $("fPkgUsage").innerHTML = u ? `${packagePill(u)} <b>${u.used}</b> of <b>${u.total}</b> lessons used${u.before ? ` (${u.before} before + ${u.used - u.before} marked)` : ""} · <b>${u.left}</b> left${u.over ? ` · <span style="color:var(--red-dark)">${u.over} over the package</span>` : ""}`
     : (pk ? "Lessons are counted once attendance is marked." : "No package yet. Type the number of lessons bought to start one.");
   $("fPkgNew").classList.toggle("hidden", !hasCur);
@@ -627,22 +615,6 @@ $("fPkgClear").addEventListener("click", () => {
   pkgCleared = true;
   showPkgUsage();
   toast("Package cleared — click Save changes to confirm");
-});
-// Students tab: packages that still need an answer from the admin
-function renderPkgCheck() {
-  if (!ADMIN) return;
-  const act = students.filter(s => (s.status || "active") === "active" && !/^EOF-DEMO/.test(s.studentNumber || ""));
-  const none = act.filter(s => !s.package), ask = act.filter(s => s.package && s.package.usedBefore == null);
-  const box = $("pkgCheck");
-  box.classList.toggle("hidden", !none.length && !ask.length);
-  const link = s => `<button type="button" class="linkbtn" data-pkg-open="${s.uid}">${esc(s.name)}</button>`;
-  box.innerHTML = (ask.length ? `<div><b>How many lessons have they already used?</b> Please confirm for: ${ask.map(link).join(", ")}.</div>` : "") +
-    (none.length ? `<div style="margin-top:${ask.length ? 6 : 0}px"><b>No lesson package yet (${none.length}):</b> ${none.map(link).join(", ")}. Open a student → Lesson package to enter the lessons bought.</div>` : "");
-}
-document.addEventListener("click", e => {
-  const b = e.target.closest("[data-pkg-open]"); if (!b) return;
-  openModal(students.find(s => s.uid === b.dataset.pkgOpen));
-  setTimeout(() => { $("packageSec").scrollIntoView({ block: "center", behavior: "smooth" }); ($("fPkgLessons").value ? $("fPkgBefore") : $("fPkgLessons")).focus(); }, 150);
 });
 $("search").addEventListener("input", renderStudents);
 $("statusFilter").addEventListener("change", renderStudents);
