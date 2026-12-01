@@ -3190,7 +3190,10 @@ button.portal-pill{border:0;cursor:pointer;font-family:inherit;}
       if(honey && honey.value){ return; } // spam bot
       var subject = 'Website enquiry from ' + name;
       var label = btn.textContent; btn.disabled = true; btn.textContent = t('sending');
+      var ctl = window.AbortController ? new AbortController() : null;
+      if(ctl){ setTimeout(function(){ ctl.abort(); }, 8000); } // don't leave visitors waiting
       fetch('https://formsubmit.co/ajax/' + TO, {
+        signal: ctl ? ctl.signal : undefined,
         method:'POST', headers:{'Content-Type':'application/json','Accept':'application/json'},
         body: JSON.stringify({ name:name, email:email, message:message, _subject:subject, _template:'table', _captcha:'false', page:'www.englishonlineforum.com' })
       }).then(function(r){ return r.json(); }).then(function(j){
