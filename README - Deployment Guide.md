@@ -1,5 +1,7 @@
 # English Online Forum — Deployment Guide
 
+> **Update (Dec 2026):** images are no longer embedded in each page — they live as shared, compressed files in `assets/img/` (homepage ~0.2 MB instead of 4.4 MB). Keep that folder when uploading. The site is served at **www.englishonlineforum.com** (see `CNAME`), has a branded `404.html`, and the contact form sends through FormSubmit (formsubmit.co) to englishonlineforum@gmail.com, falling back to the visitor's email app if that fails. Some details below describe the original September build.
+
 This folder contains the complete, current website: 17 static HTML pages, ready to upload to any live web host. No build step, no database, no backend required — each page carries its own CSS, fonts, icons, and images inline.
 
 ## Important: this folder was specially prepared for going live
@@ -21,8 +23,8 @@ All 17 pages were then re-tested in a real browser (each one loaded, console-che
 ## What's in this folder
 
 - **index.html** — the homepage (all three languages — English, Turkish, Russian — live in this one file; visitors switch languages with the toggle, there's no separate URL per language). This was renamed from the working file's original name specifically so it loads automatically at your domain's root (most hosts serve `index.html` by default).
-- **eof-placement-test.html**, **eof-placement-quick-test.html**, **eof-placement-practice-test.html**, **eof-placement-full-test.html** — the placement test landing page and its three test variants with results pages.
-- **eof-exam-quick.html**, **eof-exam-practice.html**, **eof-exam-full.html** — the live exam pages.
+- **eof-placement-test.html**, **eof-placement-quick-test.html**, **eof-placement-full-test.html** — the placement test landing page and its General English test variants with results pages.
+- **eof-exam-quick.html**, **eof-exam-full.html**, **eof-exam-junior.html**, **eof-exam-teens.html** (+ demos) — the live exam pages.
 - **eof-faq.html**, **eof-privacy-policy.html**, **eof-terms-of-service.html** — standalone info pages.
 - **eof-blog.html** — the blog hub, linking to 5 posts: **eof-blog-level-up-signs.html**, **eof-blog-ielts-speaking-4-weeks.html**, **eof-blog-common-mistakes.html**, **eof-blog-daily-practice-vs-cramming.html**, **eof-blog-general-vs-business-english.html**.
 
