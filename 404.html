@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Page not found | English Online Forum</title>
+<meta name="robots" content="noindex">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&family=Fraunces:opsz,wght@9..144,600;9..144,700&display=swap" rel="stylesheet">
+<style>
+  :root{--accent:#16264D;--accent-dark:#0D1836;--red:#E0392C;--red-dark:#B92C21;--text:#232B3D;--bg:#F4F6FA}
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{min-height:100vh;display:flex;flex-direction:column;font-family:'Poppins',sans-serif;color:var(--text);background:var(--bg);-webkit-font-smoothing:antialiased}
+  header{background:var(--accent);padding:18px 24px}
+  header a{display:inline-flex;align-items:center;gap:12px;color:#fff;text-decoration:none;font-weight:600;font-size:17px}
+  header img{width:46px;height:46px;border-radius:50%;background:#fff}
+  main{flex:1;display:flex;align-items:center;justify-content:center;padding:48px 24px;text-align:center}
+  .card{max-width:560px}
+  .code{font-family:'Fraunces',serif;font-weight:700;font-size:clamp(84px,18vw,140px);line-height:1;color:var(--accent)}
+  .code span{color:var(--red)}
+  h1{font-family:'Fraunces',serif;font-weight:600;font-size:clamp(24px,4vw,32px);color:var(--accent);margin:14px 0 10px}
+  p{font-size:16px;line-height:1.6;margin-bottom:28px}
+  .btns{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+  .btn{display:inline-block;padding:13px 26px;border-radius:999px;font-weight:600;font-size:15px;text-decoration:none;transition:background .2s,color .2s}
+  .btn-main{background:var(--red);color:#fff}.btn-main:hover{background:var(--red-dark)}
+  .btn-alt{border:2px solid var(--accent);color:var(--accent)}.btn-alt:hover{background:var(--accent);color:#fff}
+  footer{background:var(--accent-dark);color:rgba(255,255,255,.75);text-align:center;padding:18px;font-size:13px}
+  footer strong{color:#fff;font-weight:600}
+</style>
+</head>
+<body>
+<header><a href="/"><img src="/assets/img/eof-logo.png" width="46" height="46" alt="English Online Forum logo">English Online Forum</a></header>
+<main>
+  <div class="card">
+    <div class="code">4<span>0</span>4</div>
+    <h1 data-t="h">This page can't be found</h1>
+    <p data-t="p">The link may be old, or the address may have a typo. Let's get you back on track.</p>
+    <div class="btns">
+      <a class="btn btn-main" href="/" data-t="home">Back to homepage</a>
+      <a class="btn btn-alt" href="/eof-placement-test.html" data-t="test">Take the placement test</a>
+    </div>
+  </div>
+</main>
+<footer><strong>Language is Freedom</strong> &middot; www.englishonlineforum.com</footer>
+<script>
+(function(){
+  var T={
+    tr:{h:'Bu sayfa bulunamadı',p:'Bağlantı eski olabilir ya da adreste bir yazım hatası olabilir. Sizi doğru yere yönlendirelim.',home:'Ana sayfaya dön',test:'Seviye testine gir'},
+    ru:{h:'Страница не найдена',p:'Возможно, ссылка устарела или в адресе есть опечатка. Давайте вернём вас на нужную страницу.',home:'На главную',test:'Пройти тест на уровень'}
+  };
+  var saved=null; try{saved=localStorage.getItem('eof_lang');}catch(e){}
+  var l=(saved||navigator.language||'en').slice(0,2).toLowerCase();
+  if(!T[l]) return;
+  document.documentElement.lang=l;
+  document.querySelectorAll('[data-t]').forEach(function(el){ el.textContent=T[l][el.getAttribute('data-t')]; });
+})();
+</script>
+</body>
+</html>

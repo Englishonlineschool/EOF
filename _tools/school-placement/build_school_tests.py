@@ -183,7 +183,7 @@ def build(page):
     # ---------- head ----------
     rep('<title>General English Placement Test — Live | English Online Forum</title>', '<title>' + html.escape(title) + '</title>')
     t = re.sub(r'<meta name="description" content="[^"]*">', '<meta name="description" content="' + html.escape(descr) + '">', t, count=1)
-    t = t.replace('https://englishonlineforum.com/eof-exam-full.html', 'https://englishonlineforum.com/' + page['file'])
+    t = t.replace('https://www.englishonlineforum.com/eof-exam-full.html', 'https://www.englishonlineforum.com/' + page['file'])
     t = re.sub(r'(<meta property="og:title" content=")[^"]*(">)', lambda m: m.group(1) + html.escape(title) + m.group(2), t, count=1)
     t = re.sub(r'(<meta name="twitter:title" content=")[^"]*(">)', lambda m: m.group(1) + html.escape(title) + m.group(2), t, count=1)
     t = re.sub(r'(<meta property="og:description" content=")[^"]*(">)', lambda m: m.group(1) + html.escape(descr) + m.group(2), t, count=1)
