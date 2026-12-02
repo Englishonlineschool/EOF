@@ -943,6 +943,12 @@ function report_(s, first, last, teachers) {
 function sendReportSamplesToMe() { CacheService.getScriptCache().remove('parentEmails'); return monthlyReports_(new Date(), { force: true, to: MASHEL_EMAIL }); }
 
 // ---------- Weekly backup to Google Drive ----------
+// RUN BY HAND once if the backup says "insufficient authentication scopes": asks Google again for the Drive permission
+// (only files this script creates), then makes a backup straight away.
+function authorizeBackup() {
+  ScriptApp.requireScopes(ScriptApp.AuthMode.FULL, ['https://www.googleapis.com/auth/drive.file']);
+  return backupNow();
+}
 function backupNow() {
   try {
     const started = Date.now(), docs = {};
