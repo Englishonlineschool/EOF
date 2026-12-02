@@ -73,7 +73,7 @@ async function shrinkImage(file) {
     return new File([blob], file.name.replace(/\.[a-z0-9]+$/i, "") + ".jpg", { type: "image/jpeg" });
   } catch (e) { return file; }
 }
-async function uploadFile(s, tid, file, me, progress) {
+export async function uploadFile(s, tid, file, me, progress) {
   file = await shrinkImage(file);
   if (file.size > MAX_FILE) throw Object.assign(new Error(`“${file.name}” is ${sizeTxt(file.size)}. The limit is 5 MB — please send a smaller file.`), { code: "too-big" });
   const b64 = toB64(await file.arrayBuffer()), n = Math.max(1, Math.ceil(b64.length / CHUNK));

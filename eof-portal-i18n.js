@@ -67,6 +67,13 @@ const T = {
     "Couldn't create the PDF. Please check your connection and try again.": "PDF oluşturulamadı. Lütfen bağlantınızı kontrol edip tekrar deneyin.",
     "Couldn't create the PDF. Please try again.": "PDF oluşturulamadı. Lütfen tekrar deneyin.", "Try again": "Tekrar dene",
     "Mon": "Pzt", "Tue": "Sal", "Wed": "Çar", "Thu": "Per", "Fri": "Cum", "Sat": "Cmt", "Sun": "Paz",
+    "My homework": "Ödevlerim", "Hand in your work here — your teacher marks it and you'll see the result.": "Ödevinizi buradan teslim edin — öğretmeniniz değerlendirir, sonucu burada görürsünüz.",
+    "To do": "Yapılacak", "Handed in": "Teslim edildi", "Marked": "Değerlendirildi", "Overdue": "Süresi geçti", "Your teacher's mark": "Öğretmeninizin notu",
+    "What you handed in": "Teslim ettiğiniz", "You can change it until your teacher marks it.": "Öğretmeniniz değerlendirene kadar değiştirebilirsiniz.",
+    "📎 Attach a photo or file": "📎 Fotoğraf veya dosya ekle", "Hand in": "Teslim et", "Change what I handed in": "Teslim ettiğimi değiştir", "Uploading…": "Yükleniyor…", "Sending…": "Gönderiliyor…", "Opening…": "Açılıyor…",
+    "Write your answer here (optional if you attach a file)": "Cevabınızı buraya yazın (dosya eklerseniz isteğe bağlı)",
+    "Your homework has been handed in. 👏": "Ödeviniz teslim edildi. 👏", "Write your answer or attach a file first.": "Önce cevabınızı yazın veya bir dosya ekleyin.",
+    "Couldn't hand it in. Please try again.": "Teslim edilemedi. Lütfen tekrar deneyin.", "You have 1 homework to do or check.": "Yapmanız veya kontrol etmeniz gereken 1 ödev var.",
     "Show fewer": "Daha az göster", "Language is Freedom": "Language is Freedom"
   },
   ru: {
@@ -122,6 +129,13 @@ const T = {
     "Couldn't create the PDF. Please check your connection and try again.": "Не удалось создать PDF. Проверьте подключение и попробуйте снова.",
     "Couldn't create the PDF. Please try again.": "Не удалось создать PDF. Попробуйте снова.", "Try again": "Попробовать снова",
     "Mon": "Пн", "Tue": "Вт", "Wed": "Ср", "Thu": "Чт", "Fri": "Пт", "Sat": "Сб", "Sun": "Вс",
+    "My homework": "Мои домашние задания", "Hand in your work here — your teacher marks it and you'll see the result.": "Сдавайте работы здесь — преподаватель проверит их, и вы увидите оценку.",
+    "To do": "Сделать", "Handed in": "Сдано", "Marked": "Проверено", "Overdue": "Просрочено", "Your teacher's mark": "Оценка преподавателя",
+    "What you handed in": "Что вы сдали", "You can change it until your teacher marks it.": "Можно изменить, пока преподаватель не проверил.",
+    "📎 Attach a photo or file": "📎 Прикрепить фото или файл", "Hand in": "Сдать", "Change what I handed in": "Изменить сданную работу", "Uploading…": "Загрузка…", "Sending…": "Отправка…", "Opening…": "Открываем…",
+    "Write your answer here (optional if you attach a file)": "Напишите ответ здесь (можно не писать, если прикрепили файл)",
+    "Your homework has been handed in. 👏": "Домашнее задание сдано. 👏", "Write your answer or attach a file first.": "Сначала напишите ответ или прикрепите файл.",
+    "Couldn't hand it in. Please try again.": "Не удалось сдать. Попробуйте снова.", "You have 1 homework to do or check.": "У вас 1 домашнее задание.",
     "Show fewer": "Показать меньше", "Language is Freedom": "Language is Freedom"
   }
 };
@@ -170,7 +184,9 @@ const P = {
     [/^Ranks: (.+)$/, m => `Rütbeler: ${m[1]}`],
     [/^Show all (\d+) lessons$/, m => `${m[1]} dersin tümünü göster`],
     [/^(.+) · (Mr\.|Ms\.|Mrs\.) (.+) · (.+)$/, m => `${T.tr[m[1]] || m[1]} · ${m[2]} ${m[3]} · ${replDates(m[4])}`],
-    [/^Download \((.+)\)$/, m => `İndir (${m[1]})`]
+    [/^Download \((.+)\)$/, m => `İndir (${m[1]})`],
+    [/^You have (\d+) homework tasks to do or check\.$/, m => `Yapmanız veya kontrol etmeniz gereken ${m[1]} ödev var.`],
+    [/^Due (.+)$/, m => `Teslim: ${replDates(m[1])}`]
   ],
   ru: [
     [/^Ask (.+) a question or send your homework\.$/, m => `Задайте вопрос преподавателю (${m[1]}) или отправьте домашнее задание.`],
@@ -186,7 +202,9 @@ const P = {
     [/^Ranks: (.+)$/, m => `Ранги: ${m[1]}`],
     [/^Show all (\d+) lessons$/, m => `Показать все занятия (${m[1]})`],
     [/^(.+) · (Mr\.|Ms\.|Mrs\.) (.+) · (.+)$/, m => `${T.ru[m[1]] || m[1]} · ${m[2]} ${m[3]} · ${replDates(m[4])}`],
-    [/^Download \((.+)\)$/, m => `Скачать (${m[1]})`]
+    [/^Download \((.+)\)$/, m => `Скачать (${m[1]})`],
+    [/^You have (\d+) homework tasks to do or check\.$/, m => `Домашних заданий: ${m[1]}.`],
+    [/^Due (.+)$/, m => `Срок: ${replDates(m[1])}`]
   ]
 };
 // Schedule summary: "Monday 18:00, Tuesday 18:00 double, Thursday 18:00 · İstanbul time"

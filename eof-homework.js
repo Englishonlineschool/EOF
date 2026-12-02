@@ -1,0 +1,189 @@
+// English Online Forum — homework: teachers set it (with an optional file), students hand it in
+// (text and/or a file), teachers mark it (score + comment). Files use the chat's file store
+// (students/{sid}/files, thread "teacher"), so the teacher and the student can both open them.
+//
+// students/{sid}/homework/{hid} = { title, instructions, due, file, teacher, setBy, setByName, setAt,
+//   status: "set" | "submitted" | "marked", submission: {text, file, at} | null,
+//   mark: {score, outOf, comment, byName, at} | null, readByStudent, readByTeacher }
+import { db, esc, isoDate, prettyDate, collection, doc, getDocs, setDoc, updateDoc, deleteDoc, serverTimestamp } from "./eof-portal.js?v=7";
+import { uploadFile, fileBlob, isDenied } from "./eof-chat.js?v=4";
+import { postReply } from "./eof-awards.js?v=5";
+
+export const hwCol = sid => collection(db, "students", sid, "homework");
+const ms = t => t?.toMillis ? t.toMillis() : 0;
+const addDays = (iso, n) => { const [y, m, d] = iso.split("-").map(Number); const x = new Date(Date.UTC(y, m - 1, d + n)); return x.toISOString().slice(0, 10); };
+const sizeTxt = n => n > 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(n / 1024)) + " KB";
+
+export async function listHomework(sid) {
+  const q = await getDocs(hwCol(sid));
+  return q.docs.map(d => ({ id: d.id, ...d.data() }))
+    .sort((a, b) => (a.status === "marked") - (b.status === "marked") || String(b.due || "").localeCompare(String(a.due || "")) || ms(b.setAt) - ms(a.setAt));
+}
+export function hwState(h, today = isoDate()) {
+  if (h.status === "marked") return { key: "marked", label: "Marked" };
+  if (h.status === "submitted") return { key: "submitted", label: "Handed in" };
+  if (h.due && h.due < today) return { key: "overdue", label: "Overdue" };
+  return { key: "set", label: "To do" };
+}
+const chip = st => `<span class="hw-chip hw-${st.key}">${esc(st.label)}</span>`;
+const fileLink = f => f ? `<button type="button" class="hw-file" data-hw-file='${esc(JSON.stringify(f))}'>📎 ${esc(f.name)} <small>${esc(sizeTxt(f.size || 0))}</small></button>` : "";
+const markTxt = m => m ? `${m.score !== "" && m.score != null ? `<b>${esc(String(m.score))}${m.outOf ? " / " + esc(String(m.outOf)) : ""}</b>` : ""}${m.comment ? `<div class="hw-comment">${esc(m.comment)}</div>` : ""}` : "";
+
+// Open a stored file (teacher's or student's) in a new tab / download
+async function openFile(sid, btn) {
+  const f = JSON.parse(btn.dataset.hwFile), label = btn.innerHTML;
+  btn.disabled = true; btn.textContent = "Opening…";
+  try { const url = await fileBlob(sid, f); const a = document.createElement("a"); a.href = url; a.download = f.name; a.target = "_blank"; a.rel = "noopener"; document.body.appendChild(a); a.click(); a.remove(); }
+  catch (e) { console.warn(e); alert("Couldn't open the file. Please try again."); }
+  btn.disabled = false; btn.innerHTML = label;
+}
+
+// ======================= Staff: student record → Homework tab =======================
+// mountStaffHomework(el, { s, me: {uid, role, name}, byName, notify(s, item) → Promise<bool>, toast, onChange })
+export function mountStaffHomework(el, o) {
+  const { s } = o;
+  let rows = [], off = false, busy = false;
+  const today = isoDate();
+  async function load() {
+    try { rows = await listHomework(s.uid); off = false; }
+    catch (e) { if (isDenied(e)) off = true; else console.warn(e); rows = []; }
+    paint();
+    // Opening the tab counts as seeing new hand-ins
+    rows.filter(h => h.status === "submitted" && h.readByTeacher === false).forEach(h => updateDoc(doc(hwCol(s.uid), h.id), { readByTeacher: true }).catch(() => { }));
+  }
+  function paint() {
+    if (off) { el.innerHTML = `<div class="soon"><b>Homework is being switched on.</b> It will work as soon as the new database rules are published.</div>`; return; }
+    el.innerHTML = `
+      <div class="sec-head"><h3 style="font-size:19px;margin:0">Homework</h3><button class="btn btn-primary btn-sm" type="button" data-hw-new>+ Set homework</button></div>
+      <div class="ppanel hidden" id="hwForm">
+        <div class="field"><label for="hwTitle">Title</label><input class="input" id="hwTitle" maxlength="100" placeholder="e.g. Past simple — Workbook page 34"></div>
+        <div class="field"><label for="hwText">Instructions</label><textarea class="input" id="hwText" rows="3" maxlength="1500" placeholder="What should ${esc(s.name.split(" ")[0])} do?"></textarea></div>
+        <div class="inline-form">
+          <div class="field"><label for="hwDue">Due date</label><input class="input" id="hwDue" type="date" value="${addDays(today, 3)}"></div>
+          <div class="field"><label for="hwFile">File <span class="hint" style="display:inline">(optional, max 5 MB)</span></label><input class="input" id="hwFile" type="file"></div>
+        </div>
+        <div class="err" id="hwErr"></div>
+        <div class="modal-actions"><button class="btn btn-ghost btn-sm" type="button" data-hw-cancel>Cancel</button><button class="btn btn-primary btn-sm" type="button" data-hw-save>Set &amp; notify</button></div>
+      </div>
+      <div class="hw-list">${rows.length ? rows.map(staffCard).join("") : `<p class="hint">No homework yet. Set some and ${esc(s.name.split(" ")[0])} will see it in her portal and get an email.</p>`}</div>`;
+  }
+  function staffCard(h) {
+    const st = hwState(h, today), sub = h.submission;
+    return `<div class="hw-card hw-${st.key}" data-hw="${esc(h.id)}">
+      <div class="hw-top"><b>${esc(h.title)}</b>${chip(st)}</div>
+      <div class="hw-meta">Due ${esc(prettyDate(h.due))} · set by ${esc(h.setByName || "")}</div>
+      ${h.instructions ? `<div class="hw-text">${esc(h.instructions)}</div>` : ""}${fileLink(h.file)}
+      ${sub ? `<div class="hw-sub"><div class="hw-sub-h">Handed in${sub.at?.toMillis ? " · " + esc(new Date(sub.at.toMillis()).toLocaleDateString("en-GB", { day: "numeric", month: "short" })) : ""}</div>${sub.text ? `<div class="hw-text">${esc(sub.text)}</div>` : ""}${fileLink(sub.file)}</div>` : ""}
+      ${h.mark ? `<div class="hw-mark">${markTxt(h.mark)}</div>` : ""}
+      <div class="hw-mark-form hidden">
+        <div class="inline-form"><div class="field"><label>Score <span class="hint" style="display:inline">(optional)</span></label><input class="input" data-hw-score maxlength="6" value="${esc(h.mark?.score ?? "")}"></div>
+        <div class="field"><label>Out of</label><input class="input" data-hw-outof maxlength="6" value="${esc(h.mark?.outOf ?? "10")}"></div></div>
+        <div class="field"><label>Comment</label><textarea class="input" rows="2" maxlength="800" data-hw-comment placeholder="Well done! Watch the -ed endings.">${esc(h.mark?.comment || "")}</textarea></div>
+        <div class="modal-actions"><button class="btn btn-ghost btn-sm" type="button" data-hw-mark-cancel>Cancel</button><button class="btn btn-primary btn-sm" type="button" data-hw-mark-save>Save mark &amp; notify</button></div>
+      </div>
+      <div class="hw-actions"><button class="btn btn-ghost btn-sm" type="button" data-hw-mark>${h.mark ? "Change mark" : "Mark"}</button><button class="linkbtn" type="button" data-hw-del style="color:var(--red-dark)">Delete</button></div>
+    </div>`;
+  }
+  el.addEventListener("click", async e => {
+    const f = e.target.closest("[data-hw-file]"); if (f) { openFile(s.uid, f); return; }
+    if (e.target.closest("[data-hw-new]")) { el.querySelector("#hwForm").classList.remove("hidden"); el.querySelector("#hwTitle").focus(); return; }
+    if (e.target.closest("[data-hw-cancel]")) { el.querySelector("#hwForm").classList.add("hidden"); return; }
+    if (e.target.closest("[data-hw-save]")) {
+      if (busy) return;
+      const title = el.querySelector("#hwTitle").value.trim(), instructions = el.querySelector("#hwText").value.trim(), due = el.querySelector("#hwDue").value || addDays(today, 3);
+      const file = el.querySelector("#hwFile").files[0], err = el.querySelector("#hwErr");
+      if (!title) { err.textContent = "Give the homework a title."; return; }
+      busy = true; const btn = e.target.closest("[data-hw-save]"); btn.disabled = true; btn.textContent = file ? "Uploading…" : "Saving…";
+      try {
+        const up = file ? await uploadFile(s, "teacher", file, o.me) : null;
+        await setDoc(doc(hwCol(s.uid)), { title, instructions, due, file: up, teacher: s.teacher || "", setBy: o.me.uid, setByName: o.byName, setAt: serverTimestamp(),
+          status: "set", submission: null, mark: null, readByStudent: false, readByTeacher: true });
+        await o.notify(s, { type: "comment", title: `New homework: ${title}`, body: `${instructions ? instructions + "\n" : ""}Due: ${prettyDate(due)}. Open My homework in your portal to hand it in.`, date: today });
+        o.toast(`Homework set for ${s.name.split(" ")[0]}`); await load(); o.onChange && o.onChange();
+      } catch (ex) { err.textContent = ex.code === "too-big" ? ex.message : isDenied(ex) ? "Homework isn't switched on yet (database rules)." : "Couldn't save. Please try again."; btn.disabled = false; btn.textContent = "Set & notify"; }
+      busy = false; return;
+    }
+    const card = e.target.closest("[data-hw]"); if (!card) return;
+    const h = rows.find(x => x.id === card.dataset.hw); if (!h) return;
+    if (e.target.closest("[data-hw-mark]")) { card.querySelector(".hw-mark-form").classList.remove("hidden"); return; }
+    if (e.target.closest("[data-hw-mark-cancel]")) { card.querySelector(".hw-mark-form").classList.add("hidden"); return; }
+    if (e.target.closest("[data-hw-mark-save]")) {
+      const mark = { score: card.querySelector("[data-hw-score]").value.trim(), outOf: card.querySelector("[data-hw-outof]").value.trim(), comment: card.querySelector("[data-hw-comment]").value.trim(), byName: o.byName, at: serverTimestamp() };
+      if (!mark.score && !mark.comment) { o.toast("Add a score or a comment.", "bad"); return; }
+      try {
+        await updateDoc(doc(hwCol(s.uid), h.id), { status: "marked", mark, readByStudent: false, readByTeacher: true });
+        await o.notify(s, { type: "comment", title: `Homework marked: ${h.title}`, body: [mark.score ? `Score: ${mark.score}${mark.outOf ? " / " + mark.outOf : ""}` : "", mark.comment].filter(Boolean).join("\n"), date: today });
+        o.toast("Mark saved"); await load(); o.onChange && o.onChange();
+      } catch (ex) { console.warn(ex); o.toast("Couldn't save the mark. Please try again.", "bad"); }
+      return;
+    }
+    if (e.target.closest("[data-hw-del]")) {
+      if (!confirm(`Delete the homework “${h.title}”?`)) return;
+      try { await deleteDoc(doc(hwCol(s.uid), h.id)); o.toast("Homework deleted"); await load(); o.onChange && o.onChange(); } catch (ex) { o.toast("Couldn't delete. Please try again.", "bad"); }
+    }
+  });
+  load();
+  return { reload: load };
+}
+
+// Homework handed in and waiting for marking, across students (for the staff Today page)
+export async function toMark(students) {
+  const out = [];
+  await Promise.all(students.map(async s => {
+    try { (await listHomework(s.uid)).filter(h => h.status === "submitted").forEach(h => out.push({ s, h })); } catch (e) { if (isDenied(e)) out.off = true; }
+  }));
+  return out.sort((a, b) => ms(a.h.submission?.at) - ms(b.h.submission?.at));
+}
+
+// ======================= Student: My homework =======================
+// mountStudentHomework(el, card, { s (student record with uid, name, teacher), me: {uid, role:"student", name}, user, toast })
+export function mountStudentHomework(el, card, o) {
+  const { s } = o;
+  let rows = [];
+  const today = isoDate();
+  async function load() {
+    try { rows = await listHomework(s.uid); } catch (e) { rows = []; }
+    card.classList.toggle("hidden", !rows.length);
+    paint();
+    rows.filter(h => h.readByStudent === false).forEach(h => updateDoc(doc(hwCol(s.uid), h.id), { readByStudent: true }).catch(() => { }));
+  }
+  function paint() {
+    const open = rows.filter(h => h.status !== "marked").length;
+    el.innerHTML = (open ? `<p class="hint" style="margin:0 0 10px">${open === 1 ? "You have 1 homework to do or check." : `You have ${open} homework tasks to do or check.`}</p>` : "") +
+      `<div class="hw-list">${rows.map(studentCard).join("")}</div>`;
+  }
+  function studentCard(h) {
+    const st = hwState(h, today), sub = h.submission, canEdit = h.status !== "marked";
+    return `<div class="hw-card hw-${st.key}" data-hw="${esc(h.id)}">
+      <div class="hw-top"><b data-no-i18n>${esc(h.title)}</b>${chip(st)}</div>
+      <div class="hw-meta">Due ${esc(prettyDate(h.due))}</div>
+      ${h.instructions ? `<div class="hw-text" data-no-i18n>${esc(h.instructions)}</div>` : ""}${fileLink(h.file)}
+      ${h.mark ? `<div class="hw-mark"><div class="hw-sub-h">Your teacher's mark</div><div data-no-i18n>${markTxt(h.mark)}</div></div>` : ""}
+      ${sub ? `<div class="hw-sub"><div class="hw-sub-h">What you handed in</div>${sub.text ? `<div class="hw-text" data-no-i18n>${esc(sub.text)}</div>` : ""}${fileLink(sub.file)}${canEdit ? `<div class="hint" style="margin:6px 0 0">You can change it until your teacher marks it.</div>` : ""}</div>` : ""}
+      ${canEdit ? `<div class="hw-hand ${sub ? "hidden" : ""}">
+        <textarea class="input" rows="3" maxlength="3000" data-hw-answer placeholder="Write your answer here (optional if you attach a file)">${esc(sub?.text || "")}</textarea>
+        <div class="hw-hand-row"><label class="btn btn-ghost btn-sm hw-attach">📎 Attach a photo or file<input type="file" data-hw-upload hidden></label><span class="hint" data-hw-fname style="margin:0"></span><span style="flex:1"></span><button class="btn btn-primary btn-sm" type="button" data-hw-send>Hand in</button></div>
+      </div>${sub ? `<button class="linkbtn" type="button" data-hw-edit>Change what I handed in</button>` : ""}` : ""}
+    </div>`;
+  }
+  el.addEventListener("change", e => { const inp = e.target.closest("[data-hw-upload]"); if (inp) inp.closest(".hw-card").querySelector("[data-hw-fname]").textContent = inp.files[0]?.name || ""; });
+  el.addEventListener("click", async e => {
+    const f = e.target.closest("[data-hw-file]"); if (f) { openFile(s.uid, f); return; }
+    const cardEl = e.target.closest("[data-hw]"); if (!cardEl) return;
+    const h = rows.find(x => x.id === cardEl.dataset.hw); if (!h) return;
+    if (e.target.closest("[data-hw-edit]")) { cardEl.querySelector(".hw-hand").classList.remove("hidden"); e.target.closest("[data-hw-edit]").remove(); return; }
+    if (e.target.closest("[data-hw-send]")) {
+      const btn = e.target.closest("[data-hw-send]"), text = cardEl.querySelector("[data-hw-answer]").value.trim(), file = cardEl.querySelector("[data-hw-upload]").files[0];
+      if (!text && !file && !h.submission?.file) { o.toast("Write your answer or attach a file first.", "bad"); return; }
+      btn.disabled = true; btn.textContent = file ? "Uploading…" : "Sending…";
+      try {
+        const up = file ? await uploadFile(s, "teacher", file, o.me) : (h.submission?.file || null);
+        await updateDoc(doc(hwCol(s.uid), h.id), { status: "submitted", submission: { text, file: up, at: serverTimestamp() }, readByTeacher: false, readByStudent: true });
+        try { await postReply(s, { id: null, title: `Homework: ${h.title}` }, `I've handed in my homework: ${h.title}`, o.user); } catch (x) { console.warn(x); }
+        o.toast("Your homework has been handed in. 👏"); await load();
+      } catch (ex) { console.warn(ex); o.toast(ex.code === "too-big" ? ex.message : "Couldn't hand it in. Please try again.", "bad"); btn.disabled = false; btn.textContent = "Hand in"; }
+    }
+  });
+  load();
+  return { reload: load };
+}

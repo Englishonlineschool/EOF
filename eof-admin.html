@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="eof-portal.css?v=31">
+<link rel="stylesheet" href="eof-portal.css?v=32">
 </head>
 <body>
 <header class="portal-top">
@@ -217,6 +217,7 @@
       <button class="mtab" type="button" data-mt="progress">Progress &amp; awards<span class="dot hidden" id="mtDot"></span></button>
       <button class="mtab" type="button" data-mt="results">Results</button>
       <button class="mtab" type="button" data-mt="attendance">Attendance</button>
+      <button class="mtab" type="button" data-mt="homework">Homework</button>
     </div>
     <div id="mt-details">
     <div class="photo-row hidden" id="sPhotoRow">
@@ -422,6 +423,7 @@
       </form>
       <div id="resultList"></div>
     </div>
+    <div id="homeworkBox" class="hidden" style="margin-top:22px"></div>
     <div id="historyBox" class="hidden" style="margin-top:22px">
       <h3 style="font-size:19px;margin-bottom:10px">Attendance history</h3>
       <div id="histPass"></div>
@@ -491,10 +493,11 @@ import { downloadAgreement, defaultRef } from "./eof-agreement.js?v=1";
 import { CITIES } from "./eof-cities.js?v=1";
 import { PROGRAMMES, programmeOf, suggestedProgramme, unitsOf, passportLevelOf, PASSPORT_LEVELS, PASSPORT_LEVEL_LABELS, BADGES, BADGE, STAMPS, POINTS, PRESETS,
   resultPoints, unitTestBand, rankOf, pointsEvents, completion, loadFeed, postFeed, markRead, feedItemHtml, threads, isDenied, feedCol, mountBell, syncPublicTeacher, itemDate } from "./eof-awards.js?v=5";
-import { mountChat, staffInbox, inboxBellItems } from "./eof-chat.js?v=3";
+import { mountChat, staffInbox, inboxBellItems } from "./eof-chat.js?v=4";
 import { canDo, finalParts, PROGRESS_CHECK_PARTS, UNIT_TEST_PARTS } from "./eof-curriculum.js?v=1";
 import { avatarFor, avatarUrl, avatarJpeg, openAvatarPicker } from "./eof-avatars.js?v=1";
 import { downloadCertificate, newCertNo, certTitle, certCourse, LEVEL_NAMES } from "./eof-cert-pdf.js?v=1";
+import { mountStaffHomework, toMark } from "./eof-homework.js?v=1";
 import { STATUS, statusLabel, statusBadge, attRowsOf, attCounts, attDate, isMakeupId, newMakeupId, toZone, TEACHER_CITIES, teacherTz, teacherCity, shortDay, packageUsage, packagePill, packagePass, totalLessons } from "./eof-lessons.js?v=11";
 const $ = id => document.getElementById(id);
 
@@ -928,6 +931,7 @@ function openModal(s) {
   setMTab(s && TEACHER ? "progress" : "details");
   $("sPhotoRow").classList.toggle("hidden", !s);
   showPhoto("sPhotoBox", null, s?.name, s); setGender(s?.gender || "");
+  hwFor = null; $("homeworkBox").innerHTML = "";
   if (s) { loadHistory(s); loadResults(s).then(() => loadProgressTab(s)); loadStudentPhoto(s); warmUp(); }
   $("studentModal").classList.remove("hidden");
   if (!TEACHER) setTimeout(() => $("fName").focus(), 50);
@@ -944,12 +948,19 @@ async function loadContact(s) {
 }
 function closeModal() { $("studentModal").classList.add("hidden"); editing = null; closePop(); }
 // Tabs inside a student's record
+let hwFor = null;
 function setMTab(name) {
   document.querySelectorAll("#mTabs .mtab").forEach(b => b.classList.toggle("active", b.dataset.mt === name));
   $("mt-details").classList.toggle("hidden", name !== "details");
   $("progressBox").classList.toggle("hidden", name !== "progress");
   $("resultsBox").classList.toggle("hidden", name !== "results");
   $("historyBox").classList.toggle("hidden", name !== "attendance");
+  $("homeworkBox").classList.toggle("hidden", name !== "homework");
+  if (name === "homework" && editing && hwFor !== editing.uid) {
+    hwFor = editing.uid;
+    mountStaffHomework($("homeworkBox"), { s: editing, me: { uid: me.uid, role: ADMIN ? "admin" : "teacher", name: author().name }, byName: author().name,
+      notify: (s, item) => notify(s, item), toast, onChange: () => { todayHw = null; } });
+  }
   if (name === "progress" && editing) markRepliesRead(editing);
 }
 $("mTabs").addEventListener("click", e => { const b = e.target.closest("[data-mt]"); if (b) setMTab(b.dataset.mt); });
@@ -1690,7 +1701,7 @@ const showTab = name => document.querySelector(`.tab[data-tab="${name}"]`)?.clic
 
 
 // ---------- Today: lessons, unmarked lessons, messages, new placement tests, lesson packages ----------
-let todayTests = null, todayInbox = null, todayToken = 0;
+let todayTests = null, todayInbox = null, todayToken = 0, todayHw = null;
 const minsOf = t => { const [h, m] = String(t || "").split(":").map(Number); return isNaN(h) ? null : h * 60 + (m || 0); };
 const nowMinIn = tz => { const p = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: tz, hourCycle: "h23", hour: "2-digit", minute: "2-digit" }).formatToParts(new Date()).map(x => [x.type, x.value])); return +p.hour * 60 + +p.minute; };
 function tdLessonRow(r, date, showDate) {
@@ -1729,6 +1740,7 @@ async function renderToday() {
     const cards = [
       tdCard("📅", "Today's lessons", today.length, today.length ? `<div class="td-list">${today.map(r => tdLessonRow(r, date)).join("")}</div>` : `<p class="hint">No lessons today.</p>`),
       tdCard("⚠️", "Not marked yet", unmarked.length, unmarked.length ? `<p class="hint" style="margin:0 0 8px">Lessons from the last 7 days with no Present / Absent / Cancelled mark. Click one to mark it.</p><div class="td-list">${unmarked.slice(-12).reverse().map(x => tdLessonRow(x.r, x.d, true)).join("")}</div>` : `<p class="hint">Every lesson is marked. 👍</p>`, unmarked.length ? " warn" : ""),
+      tdCard("📚", "Homework to mark", todayHw ? (todayHw.off ? null : todayHw.length) : null, !todayHw ? `<p class="hint">Loading&hellip;</p>` : todayHw.off ? `<p class="hint">Homework switches on when the new database rules are published.</p>` : todayHw.length ? `<div class="td-list">${todayHw.slice(0, 8).map(x => `<button type="button" class="td-row" data-td-hw="${esc(x.s.uid)}"><span class="td-time">${esc(shortDay(x.h.due))}</span><span class="td-main"><b>${esc(x.s.name)}</b><small>${esc(x.h.title)}</small></span><span class="td-st"><span class="badge present">Handed in</span></span></button>`).join("")}</div>` : `<p class="hint">Nothing waiting to be marked.</p>`),
       tdCard("✉️", ADMIN ? "Unread messages to the school" : "Unread messages", todayInbox ? unread.length : null, !todayInbox ? `<p class="hint">Loading&hellip;</p>` : unread.length ? `<div class="td-list">${unread.slice(0, 8).map(x => `<button type="button" class="td-row" data-td-chat="${esc(x.sid)}"><span class="td-time">${esc(whenShort(x.lastAt))}</span><span class="td-main"><b>${esc(x.studentName || "Student")}</b><small>${esc(String(x.lastText || "").slice(0, 70))}</small></span></button>`).join("")}</div>` : `<p class="hint">No unread messages.</p>`),
       ...(ADMIN ? [
         tdCard("📝", "Placement tests — last 7 days", todayTests ? tests.length : null, !todayTests ? `<p class="hint">Loading&hellip;</p>` : tests.length ? `<div class="td-list">${tests.slice(0, 8).map(t => `<button type="button" class="td-row" data-td-tests><span class="td-time">${esc(shortDay(t.date))}</span><span class="td-main"><b>${esc(t.name)}</b><small>${esc([t.label, t.contact].filter(Boolean).join(" · "))}</small></span><span class="td-st"><span class="level-pill">${esc(t.level || "—")}</span></span></button>`).join("")}</div>` : `<p class="hint">No new placement tests this week.</p>`),
@@ -1740,6 +1752,7 @@ async function renderToday() {
   paint();
   // Slower data, fetched once per visit
   staffInbox({ admin: ADMIN, teacherName: TEACHER?.name }).then(r => { todayInbox = r; paint(); }).catch(() => { todayInbox = []; paint(); });
+  toMark(active).then(r => { todayHw = r; paint(); }).catch(() => { todayHw = []; paint(); });
   if (ADMIN) getDocs(collection(db, "placementTests")).then(q => {
     todayTests = q.docs.map(d => { const x = d.data(), r = x.r || {}; return { id: d.id, date: x.date || String(r.issuedOn || "").slice(0, 10), name: r.name || "Student", level: r.level || "", label: r.testLabel || "", contact: r.contact || "" }; })
       .sort((a, b) => String(b.date).localeCompare(String(a.date)));
@@ -1752,6 +1765,8 @@ $("tdGrid").addEventListener("click", e => {
   const ch = e.target.closest("[data-td-chat]");
   if (ch) { showTab("messages"); setTimeout(() => openStaffChat(ch.dataset.tdChat, ADMIN ? "school" : "teacher"), 300); return; }
   if (e.target.closest("[data-td-tests]")) { showTab("tests"); return; }
+  const hw = e.target.closest("[data-td-hw]");
+  if (hw) { const s = students.find(x => x.uid === hw.dataset.tdHw); if (s) { openModal(s); setMTab("homework"); } return; }
   const st = e.target.closest("[data-td-student]");
   if (st) { const s = students.find(x => x.uid === st.dataset.tdStudent); if (s) openModal(s); }
 });

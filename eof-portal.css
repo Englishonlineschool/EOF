@@ -623,3 +623,30 @@ tr.row-moved td:not(:last-child){opacity:.55;}
 .lang-switch{display:inline-flex;gap:4px;margin-right:6px;}
 .lang-switch button{background:transparent;border:1px solid rgba(255,255,255,.35);color:inherit;border-radius:8px;padding:3px 7px;font-size:12px;font-weight:600;cursor:pointer;}
 .lang-switch button.on{background:#fff;color:var(--accent);}
+
+/* ---------- Homework ---------- */
+.hw-list{display:flex;flex-direction:column;gap:10px;margin-top:10px;}
+.hw-card{border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:12px;padding:12px 14px;background:#fff;}
+.hw-card.hw-overdue{border-left-color:var(--red);}
+.hw-card.hw-submitted{border-left-color:#E0A82E;}
+.hw-card.hw-marked{border-left-color:#2E9E5B;background:#FBFEFC;}
+.hw-top{display:flex;align-items:center;gap:10px;justify-content:space-between;}
+.hw-top b{font-size:15.5px;}
+.hw-meta{color:var(--muted);font-size:13px;margin-top:2px;}
+.hw-text{margin-top:8px;font-size:14.5px;white-space:pre-wrap;}
+.hw-chip{font-size:12px;font-weight:700;padding:3px 10px;border-radius:999px;white-space:nowrap;background:#E8ECF6;color:var(--accent);}
+.hw-chip.hw-overdue{background:#FDECEA;color:var(--red-dark);}
+.hw-chip.hw-submitted{background:#FFF4D9;color:#8A5A00;}
+.hw-chip.hw-marked{background:#E5F5EB;color:#1E6B3A;}
+.hw-file{display:inline-flex;align-items:center;gap:6px;margin-top:8px;padding:6px 12px;border-radius:10px;border:1px solid var(--line);background:var(--soft,#F4F6FA);font:inherit;font-size:13.5px;cursor:pointer;color:var(--accent);}
+.hw-file small{color:var(--muted);}
+.hw-sub,.hw-mark{margin-top:10px;padding:10px 12px;border-radius:10px;background:var(--soft,#F4F6FA);}
+.hw-mark{background:#EEF8F1;}
+.hw-mark b{font-size:17px;color:#1E6B3A;}
+.hw-comment{margin-top:4px;font-size:14.5px;white-space:pre-wrap;}
+.hw-sub-h{font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);margin-bottom:4px;}
+.hw-hand{margin-top:10px;}
+.hw-hand-row{display:flex;align-items:center;gap:10px;margin-top:8px;flex-wrap:wrap;}
+.hw-attach{cursor:pointer;}
+.hw-actions{display:flex;gap:14px;align-items:center;margin-top:10px;}
+.hw-mark-form{margin-top:10px;padding-top:10px;border-top:1px dashed var(--line);}
