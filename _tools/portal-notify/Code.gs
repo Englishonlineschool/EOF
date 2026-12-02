@@ -947,15 +947,21 @@ function backupNow() {
   try {
     const started = Date.now(), docs = {};
     let count = 0;
+    // Sub-collections are looked up only where the portal has them (top-level documents such as students/{id},
+    // and chat threads / files), so the backup stays well inside Google's 6-minute limit. showMissing=true also
+    // finds "folders" that hold records without being a record themselves (e.g. students/{id}/threads/teacher).
+    const NESTED = { threads: true, files: true };
     const dump = function (path) {   // path = collection path; saves its documents and their sub-collections
       let token = '';
       do {
-        const j = fetch_(BASE + '/' + path + '?pageSize=300' + (token ? '&pageToken=' + encodeURIComponent(token) : ''));
+        const j = fetch_(BASE + '/' + path + '?pageSize=300&showMissing=true' + (token ? '&pageToken=' + encodeURIComponent(token) : ''));
         (j.documents || []).forEach(function (d) {
-          const rel = String(d.name).split('/documents/')[1];
-          docs[rel] = { fields: d.fields || {}, updateTime: d.updateTime }; count++;
-          const subs = fetch_(BASE + '/' + rel + ':listCollectionIds', { pageSize: 100 }).collectionIds || [];
-          subs.forEach(function (c) { dump(rel + '/' + c); });
+          const rel = String(d.name).split('/documents/')[1], parts = rel.split('/');
+          if (d.fields || d.updateTime) { docs[rel] = { fields: d.fields || {}, updateTime: d.updateTime }; count++; }
+          if (parts.length === 2 || NESTED[parts[parts.length - 2]]) {
+            const subs = fetch_(BASE + '/' + rel + ':listCollectionIds', { pageSize: 100 }).collectionIds || [];
+            subs.forEach(function (c) { dump(rel + '/' + c); });
+          }
         });
         token = j.nextPageToken || '';
       } while (token);
@@ -965,13 +971,12 @@ function backupNow() {
     const stamp = Utilities.formatDate(new Date(), 'Asia/Bishkek', 'yyyy-MM-dd_HHmm');
     const json = JSON.stringify({ project: PROJECT, exportedAt: new Date().toISOString(), collections: tops, count: count, format: 'Firestore REST documents (fields as in the REST API)', docs: docs });
     const blob = Utilities.gzip(Utilities.newBlob(json, 'application/json', 'eof-portal-backup-' + stamp + '.json'), 'eof-portal-backup-' + stamp + '.json.gz');
-    const folder = backupFolder_();
-    folder.createFile(blob);
-    // keep the newest 8 backups
-    const files = [], it = folder.getFiles();
-    while (it.hasNext()) files.push(it.next());
-    files.filter(function (f) { return /^eof-portal-backup-/.test(f.getName()); }).sort(function (a, b) { return b.getDateCreated() - a.getDateCreated(); })
-      .slice(8).forEach(function (f) { f.setTrashed(true); });
+    // Saved with the Drive API (works with the narrow "files this app creates" permission — no access to the rest of Drive)
+    const folderId = backupFolder_();
+    driveUpload_(blob, folderId);
+    driveList_(folderId).filter(function (f) { return /^eof-portal-backup-/.test(f.name); })
+      .sort(function (a, b) { return String(b.createdTime).localeCompare(String(a.createdTime)); })
+      .slice(8).forEach(function (f) { driveApi_('PATCH', '/files/' + f.id, { trashed: true }); });   // keep the newest 8
     const msg = 'Backup saved: ' + count + ' documents, ' + Math.round(blob.getBytes().length / 1024) + ' KB (gzipped), in ' + Math.round((Date.now() - started) / 1000) + ' s.';
     console.log(msg);
     return msg;
@@ -981,11 +986,30 @@ function backupNow() {
     throw e;
   }
 }
+function driveApi_(method, path, body, upload) {
+  const o = { method: method.toLowerCase(), muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() } };
+  if (body && !upload) { o.contentType = 'application/json'; o.payload = JSON.stringify(body); }
+  if (upload) { o.contentType = upload.type; o.payload = upload.payload; }
+  const r = UrlFetchApp.fetch((upload ? 'https://www.googleapis.com/upload/drive/v3' : 'https://www.googleapis.com/drive/v3') + path, o);
+  if (r.getResponseCode() >= 300) throw new Error('Drive ' + r.getResponseCode() + ': ' + r.getContentText().slice(0, 300));
+  return JSON.parse(r.getContentText() || '{}');
+}
+function driveList_(folderId) {
+  const q = encodeURIComponent("'" + folderId + "' in parents and trashed = false");
+  return driveApi_('GET', '/files?q=' + q + '&fields=files(id,name,createdTime)&pageSize=100').files || [];
+}
+function driveUpload_(blob, folderId) {
+  const boundary = 'eofbackup' + Date.now();
+  const meta = JSON.stringify({ name: blob.getName(), parents: [folderId], mimeType: 'application/gzip' });
+  const head = Utilities.newBlob('--' + boundary + '\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n' + meta + '\r\n--' + boundary + '\r\nContent-Type: application/gzip\r\n\r\n').getBytes();
+  const tail = Utilities.newBlob('\r\n--' + boundary + '--').getBytes();
+  return driveApi_('POST', '/files?uploadType=multipart&fields=id,name', null, { type: 'multipart/related; boundary=' + boundary, payload: head.concat(blob.getBytes()).concat(tail) });
+}
 function backupFolder_() {
-  const props = PropertiesService.getScriptProperties(), id = props.getProperty('backupFolder');
-  if (id) { try { return DriveApp.getFolderById(id); } catch (e) { } }
-  const f = DriveApp.createFolder('EOF Portal Backups');
-  f.setDescription('Weekly backups of the English Online Forum student portal (Firestore), made by the Apps Script project "EOF portal notifications". The newest 8 are kept.');
-  props.setProperty('backupFolder', f.getId());
-  return f;
+  const props = PropertiesService.getScriptProperties(), id = props.getProperty('backupFolderId');
+  if (id) { try { const f = driveApi_('GET', '/files/' + id + '?fields=id,trashed'); if (!f.trashed) return id; } catch (e) { } }
+  const f = driveApi_('POST', '/files?fields=id', { name: 'EOF Portal Backups', mimeType: 'application/vnd.google-apps.folder',
+    description: 'Weekly backups of the English Online Forum student portal (Firestore), made by the Apps Script project "EOF portal notifications". The newest 8 are kept.' });
+  props.setProperty('backupFolderId', f.id);
+  return f.id;
 }
