@@ -41,7 +41,7 @@ function setup() {
   ScriptApp.newTrigger('sendDigests').timeBased().everyMinutes(10).create();
   ScriptApp.newTrigger('sendReminders').timeBased().everyMinutes(5).create();
   ScriptApp.newTrigger('hourlyJobs').timeBased().everyHours(1).create();                                   // package alerts + parents' monthly reports
-  ScriptApp.newTrigger('backupNow').timeBased().onWeekDay(ScriptApp.WeekDay.SATURDAY).atHour(3).create();  // weekly backup to Google Drive
+  ScriptApp.newTrigger('backupNow').timeBased().onWeekDay(ScriptApp.WeekDay.SATURDAY).atHour(3).create();  // weekly backup, emailed to the school
   const props = PropertiesService.getScriptProperties();
   props.setProperty('cutoff', new Date(Date.now() - DELAY_MIN * 60000).toISOString());
   if (!props.getProperty('mkSince')) props.setProperty('mkSince', new Date().toISOString());
@@ -51,7 +51,7 @@ function setup() {
     'Email notifications for the student portal are now running every 10 minutes, and lesson reminders every 5 minutes ' +
     '(morning of the lesson day and about 10 minutes before each lesson, to students, parents and teachers). ' +
     'Lesson-package alerts are checked every hour, parents get a monthly progress report on the 1st, and the portal is backed up ' +
-    'to Google Drive (folder "EOF Portal Backups") every Saturday at 03:00. ' + n + ' student records found.',
+    'by email to the school every Saturday at 03:00. ' + n + ' student records found.',
     { name: 'English Online Forum' });
 }
 function stop() { ScriptApp.getProjectTriggers().forEach(function (t) { ScriptApp.deleteTrigger(t); }); }
@@ -785,8 +785,8 @@ function packageReport() {
 //   and one when she first goes over it. Counting = the portal's: "lessons already used" + every lesson marked
 //   Present since the package start (double = 2), + absences when "Absences also use up a lesson" is on.
 // • Backup (every Saturday 03:00 Bishkek): every Firestore document (students and all their records, chats, files,
-//   teachers, placement tests …) is saved as one gzipped JSON file in the Drive folder "EOF Portal Backups";
-//   the newest 8 are kept. If a backup fails, the school gets an email.
+//   teachers, placement tests …) is saved as one gzipped JSON file and EMAILED to the school as an attachment
+//   (no Drive permission needed). If a backup fails, the school gets an email saying so.
 const wantsParent_ = function (s) { return !!s.parentEmail && s.remindEmail !== false; };
 const MONTHS_ = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
@@ -942,13 +942,7 @@ function report_(s, first, last, teachers) {
 // SAMPLE (run by hand): last month's report for every student who has a parent email — sent ONLY to mashelauma@gmail.com.
 function sendReportSamplesToMe() { CacheService.getScriptCache().remove('parentEmails'); return monthlyReports_(new Date(), { force: true, to: MASHEL_EMAIL }); }
 
-// ---------- Weekly backup to Google Drive ----------
-// RUN BY HAND once if the backup says "insufficient authentication scopes": asks Google again for the Drive permission
-// (only files this script creates), then makes a backup straight away.
-function authorizeBackup() {
-  ScriptApp.requireScopes(ScriptApp.AuthMode.FULL, ['https://www.googleapis.com/auth/drive.file']);
-  return backupNow();
-}
+// ---------- Weekly backup (emailed to the school) ----------
 function backupNow() {
   try {
     const started = Date.now(), docs = {};
@@ -977,45 +971,20 @@ function backupNow() {
     const stamp = Utilities.formatDate(new Date(), 'Asia/Bishkek', 'yyyy-MM-dd_HHmm');
     const json = JSON.stringify({ project: PROJECT, exportedAt: new Date().toISOString(), collections: tops, count: count, format: 'Firestore REST documents (fields as in the REST API)', docs: docs });
     const blob = Utilities.gzip(Utilities.newBlob(json, 'application/json', 'eof-portal-backup-' + stamp + '.json'), 'eof-portal-backup-' + stamp + '.json.gz');
-    // Saved with the Drive API (works with the narrow "files this app creates" permission — no access to the rest of Drive)
-    const folderId = backupFolder_();
-    driveUpload_(blob, folderId);
-    driveList_(folderId).filter(function (f) { return /^eof-portal-backup-/.test(f.name); })
-      .sort(function (a, b) { return String(b.createdTime).localeCompare(String(a.createdTime)); })
-      .slice(8).forEach(function (f) { driveApi_('PATCH', '/files/' + f.id, { trashed: true }); });   // keep the newest 8
-    const msg = 'Backup saved: ' + count + ' documents, ' + Math.round(blob.getBytes().length / 1024) + ' KB (gzipped), in ' + Math.round((Date.now() - started) / 1000) + ' s.';
+    // Emailed to the school as an attachment (uses only the email permission — nothing else in Google is touched).
+    const kb = Math.round(blob.getBytes().length / 1024);
+    if (kb > 20000) throw new Error('The backup is ' + kb + ' KB — too big to email (limit about 20 MB).');
+    MailApp.sendEmail(SCHOOL_EMAIL, 'EOF portal backup — ' + Utilities.formatDate(new Date(), 'Asia/Bishkek', 'd MMM yyyy'),
+      'Weekly backup of the English Online Forum student portal: ' + count + ' records (students, attendance, results, chats, files, homework, teachers, placement tests …).\n\n' +
+      'Keep this email. The attached file (' + kb + ' KB, gzipped JSON) can restore the portal if anything is ever lost or deleted by mistake — ask Claude to restore it.\n\n' +
+      'Sent automatically every Saturday at 03:00 (Bishkek) by the Apps Script project "EOF portal notifications".',
+      { name: 'English Online Forum', attachments: [blob] });
+    const msg = 'Backup emailed: ' + count + ' documents, ' + kb + ' KB (gzipped), in ' + Math.round((Date.now() - started) / 1000) + ' s.';
     console.log(msg);
     return msg;
   } catch (e) {
     console.warn('backup failed: ' + e);
-    MailApp.sendEmail(SCHOOL_EMAIL, 'EOF portal backup FAILED', 'The weekly backup of the student portal to Google Drive did not work:\n\n' + e + '\n\nIt will try again next Saturday. To try now: open the Apps Script project "EOF portal notifications" and run backupNow.', { name: 'English Online Forum' });
+    MailApp.sendEmail(SCHOOL_EMAIL, 'EOF portal backup FAILED', 'The weekly backup of the student portal did not work:\n\n' + e + '\n\nIt will try again next Saturday. To try now: open the Apps Script project "EOF portal notifications" and run backupNow.', { name: 'English Online Forum' });
     throw e;
   }
-}
-function driveApi_(method, path, body, upload) {
-  const o = { method: method.toLowerCase(), muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() } };
-  if (body && !upload) { o.contentType = 'application/json'; o.payload = JSON.stringify(body); }
-  if (upload) { o.contentType = upload.type; o.payload = upload.payload; }
-  const r = UrlFetchApp.fetch((upload ? 'https://www.googleapis.com/upload/drive/v3' : 'https://www.googleapis.com/drive/v3') + path, o);
-  if (r.getResponseCode() >= 300) throw new Error('Drive ' + r.getResponseCode() + ': ' + r.getContentText().slice(0, 300));
-  return JSON.parse(r.getContentText() || '{}');
-}
-function driveList_(folderId) {
-  const q = encodeURIComponent("'" + folderId + "' in parents and trashed = false");
-  return driveApi_('GET', '/files?q=' + q + '&fields=files(id,name,createdTime)&pageSize=100').files || [];
-}
-function driveUpload_(blob, folderId) {
-  const boundary = 'eofbackup' + Date.now();
-  const meta = JSON.stringify({ name: blob.getName(), parents: [folderId], mimeType: 'application/gzip' });
-  const head = Utilities.newBlob('--' + boundary + '\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n' + meta + '\r\n--' + boundary + '\r\nContent-Type: application/gzip\r\n\r\n').getBytes();
-  const tail = Utilities.newBlob('\r\n--' + boundary + '--').getBytes();
-  return driveApi_('POST', '/files?uploadType=multipart&fields=id,name', null, { type: 'multipart/related; boundary=' + boundary, payload: head.concat(blob.getBytes()).concat(tail) });
-}
-function backupFolder_() {
-  const props = PropertiesService.getScriptProperties(), id = props.getProperty('backupFolderId');
-  if (id) { try { const f = driveApi_('GET', '/files/' + id + '?fields=id,trashed'); if (!f.trashed) return id; } catch (e) { } }
-  const f = driveApi_('POST', '/files?fields=id', { name: 'EOF Portal Backups', mimeType: 'application/vnd.google-apps.folder',
-    description: 'Weekly backups of the English Online Forum student portal (Firestore), made by the Apps Script project "EOF portal notifications". The newest 8 are kept.' });
-  props.setProperty('backupFolderId', f.id);
-  return f.id;
 }
