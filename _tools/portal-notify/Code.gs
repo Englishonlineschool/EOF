@@ -15,7 +15,7 @@
  *   • each STUDENT with a login email: on the morning of a lesson day (from 09:00 in her city) and about
  *     10 minutes before the lesson starts (time in her city);
  *   • each TEACHER (email on her teacher profile; Mr. Mashel's go to mashelauma@gmail.com): one morning list of the
- *     day's lessons (from 07:00 in her city) and about 10 minutes before each lesson;
+ *     day's lessons with a signed PDF (from 07:00 in her city) — one email a day, nothing per lesson;
  *   • the student and the teacher when a lesson is RESCHEDULED (a make-up lesson is created in the portal).
  * Cancelled and rescheduled lessons get no reminders; make-up lessons do. Students whose record has
  * remindEmail == false get no reminders (admin: student form → “Lesson reminders”).
@@ -40,6 +40,8 @@ function setup() {
   stop();
   ScriptApp.newTrigger('sendDigests').timeBased().everyMinutes(10).create();
   ScriptApp.newTrigger('sendReminders').timeBased().everyMinutes(5).create();
+  ScriptApp.newTrigger('hourlyJobs').timeBased().everyHours(1).create();                                   // package alerts + parents' monthly reports
+  ScriptApp.newTrigger('backupNow').timeBased().onWeekDay(ScriptApp.WeekDay.SATURDAY).atHour(3).create();  // weekly backup to Google Drive
   const props = PropertiesService.getScriptProperties();
   props.setProperty('cutoff', new Date(Date.now() - DELAY_MIN * 60000).toISOString());
   if (!props.getProperty('mkSince')) props.setProperty('mkSince', new Date().toISOString());
@@ -47,7 +49,9 @@ function setup() {
   const n = listStudents_().length;   // checks that the database can be read
   MailApp.sendEmail(SCHOOL_EMAIL, 'EOF portal notifications are on',
     'Email notifications for the student portal are now running every 10 minutes, and lesson reminders every 5 minutes ' +
-    '(morning of the lesson day and about 10 minutes before each lesson, to students and teachers). ' + n + ' student records found.',
+    '(morning of the lesson day and about 10 minutes before each lesson, to students, parents and teachers). ' +
+    'Lesson-package alerts are checked every hour, parents get a monthly progress report on the 1st, and the portal is backed up ' +
+    'to Google Drive (folder "EOF Portal Backups") every Saturday at 03:00. ' + n + ' student records found.',
     { name: 'English Online Forum' });
 }
 function stop() { ScriptApp.getProjectTriggers().forEach(function (t) { ScriptApp.deleteTrigger(t); }); }
@@ -183,7 +187,7 @@ function listStudents_() {
   const c = CacheService.getScriptCache(), hit = c.get('students');
   if (hit) return JSON.parse(hit);
   const s = list_('students').map(function (x) { return { id: x.id, name: x.name, email: x.email, authUid: x.authUid, teacher: x.teacher, status: x.status, portalBlocked: x.portalBlocked, emailNotify: x.emailNotify,
-    remindEmail: x.remindEmail, level: x.level, lessonDays: x.lessonDays, lessonSlots: x.lessonSlots, lessonTime: x.lessonTime, tz: x.tz, city: x.city, country: x.country, studentNumber: x.studentNumber }; });
+    remindEmail: x.remindEmail, level: x.level, lessonDays: x.lessonDays, lessonSlots: x.lessonSlots, lessonTime: x.lessonTime, tz: x.tz, city: x.city, country: x.country, studentNumber: x.studentNumber, package: x.package || null, parentName: x.parentName || '', course: x.course || '' }; });
   try { c.put('students', JSON.stringify(s), 900); } catch (e) { }
   return s;
 }
@@ -250,6 +254,8 @@ function planReminders_(now, props, opt) {
   const out = [], teacherDay = {}, studentDay = {};
   const sinceMk = new Date(props.getProperty('mkSince') || (now.getTime() - 10 * 60000));
 
+  const pe = parentEmails_(students);
+  students.forEach(function (s) { s.parentEmail = pe[s.id] || ''; });
   students.forEach(function (s) {
     const lessons = lessonsAround_(s, now);
     const t = tOf(s.teacher), ttz = teacherTz_(t), tcity = teacherCity_(t);
@@ -260,7 +266,7 @@ function planReminders_(now, props, opt) {
       const info = lessonInfo_(L, s, t, ttz, tcity);
       // Student — morning of the lesson day (her own date), only if the lesson is still at least 30 minutes away
       // Student — one morning email per day, with the day's lesson schedule as a signed PDF
-      if (wantsReminders_(s) && L.date === sToday) {
+      if ((wantsReminders_(s) || wantsParent_(s)) && L.date === sToday) {
         const sd = studentDay[s.id] || (studentDay[s.id] = { s: s, t: t, teacher: tTitle(t, s.teacher), date: sToday, hour: sLocal.hour, items: [], due: false });
         sd.items.push(info);
         if (opt.all || (opt.force ? mins > 15 : sLocal.hour >= MORNING_HOUR && mins > 30)) sd.due = true;
@@ -276,11 +282,7 @@ function planReminders_(now, props, opt) {
         const to = tEmail(t), d = teacherDay[to] || (teacherDay[to] = { to: to, t: t, name: s.teacher, tz: ttz, city: tcity, hour: tLocal.hour, date: tLocal.date, items: [] });
         d.items.push(info);
       }
-      // Teacher — about 10 minutes before
-      if (!opt.force && mins >= SOON_MIN && mins <= SOON_MAX) {
-        const k = 'r:ts:' + s.id + ':' + L.id;
-        if (!done(k)) out.push(mailTeacherSoon_(k, tEmail(t), t, s, info));
-      }
+      // Teachers get ONE email a day with all their lessons (owner, 27 Nov) — no per-lesson 10-minute emails
     });
     // Rescheduled lessons created since the last run → tell the student and the teacher right away
     if (!opt.force) lessons.filter(function (L) { return L.makeup && L.at && new Date(L.at) > sinceMk && L.start > now; }).forEach(function (L) {
@@ -294,10 +296,11 @@ function planReminders_(now, props, opt) {
   });
 
   Object.keys(studentDay).forEach(function (id) {
-    const d = studentDay[id], k = 'r:md:' + id + ':' + d.date;
-    if (!d.due || done(k)) return;
+    const d = studentDay[id], k = 'r:md:' + id + ':' + d.date, kp = 'r:mdp:' + id + ':' + d.date;
+    if (!d.due) return;
     d.items.sort(function (a, b) { return a.start - b.start; });
-    out.push(mailStudentDay_(k, d, {}));
+    if (wantsReminders_(d.s) && !done(k)) out.push(mailStudentDay_(k, d, {}));
+    if (wantsParent_(d.s) && !done(kp) && !opt.force) out.push(mailStudentDay_(kp, d, { parent: true }));   // a copy for the parent / guardian
   });
   Object.keys(teacherDay).forEach(function (to) {
     const d = teacherDay[to];
@@ -375,7 +378,7 @@ function mailStudent_(key, s, i, kind, teacher) {
   const first = String(s.name || '').split(' ')[0] || 'there';
   const when = i.sTime + ' (' + i.sCity + ' time)';
   const what = (i.lessons == 2 ? 'double English lesson' : 'English lesson') + ' with ' + teacher;
-  const subject = kind === 'soon' ? 'Your lesson starts in about 10 minutes — ' + i.sTime : 'Reminder: English lesson today at ' + i.sTime;
+  const subject = (kind === 'soon' ? 'Your lesson starts in about 10 minutes — ' + i.sTime : 'Reminder: English lesson today at ' + i.sTime) + ' · ' + prettyShort_(i.sDate);
   const lead = kind === 'soon' ? 'Your ' + what + ' starts in about 10 minutes, at <b>' + esc_(when) + '</b>. Get ready — see you soon!'
     : 'You have an ' + what + ' <b>today at ' + esc_(when) + '</b>.';
   const extra = i.makeup ? 'This is a make-up lesson' + (i.fromDate ? ' for ' + prettyShort_(i.fromDate) : '') + '.' + (i.note ? ' ' + i.note : '') : '';
@@ -386,42 +389,63 @@ function mailStudent_(key, s, i, kind, teacher) {
 function mailTeacherSoon_(key, to, t, s, i) {
   const first = t ? String(t.name || '').split(' ')[0] : 'there';
   const both = i.tTime + ' ' + i.tCity + (i.sameZone ? '' : ' · ' + i.sTime + ' ' + i.sCity);
-  return { key: key, to: to, subject: 'Lesson with ' + s.name + ' in about 10 minutes (' + i.tTime + ' ' + i.tCity + ')',
+  return { key: key, to: to, subject: 'Lesson with ' + s.name + ' in about 10 minutes (' + i.tTime + ' ' + i.tCity + ') · ' + prettyShort_(i.tDate),
     html: shell_(first, '<p style="margin:0 0 10px;font-size:15px">Your ' + (i.lessons == 2 ? 'double ' : '') + 'lesson with <b>' + esc_(s.name) + '</b> starts in about 10 minutes: <b>' + esc_(both) + '</b>.</p>' +
       (i.makeup ? '<p style="margin:0;color:#3A57AB">Make-up lesson' + (i.fromDate ? ' for ' + esc_(prettyShort_(i.fromDate)) : '') + '.</p>' : ''), SITE + '/eof-admin.html', 'Open attendance', 'Mark attendance in the staff area after the lesson.'),
     text: 'Your lesson with ' + s.name + ' starts in about 10 minutes: ' + both + '.' + (i.makeup ? ' (make-up lesson)' : '') + '\n\nStaff area: ' + SITE + '/eof-admin.html' };
 }
-function mailTeacherDay_(key, d) {
-  const first = d.t ? String(d.t.name || '').split(' ')[0] : 'there';
-  const rows = d.items.map(function (i) {
-    return '<tr><td style="padding:9px 12px;border-top:1px solid #E6EBF5;font-weight:bold;color:#16264D;white-space:nowrap">' + esc_(i.tTime) + '</td>' +
-      '<td style="padding:9px 12px;border-top:1px solid #E6EBF5"><b>' + esc_(i.student) + '</b>' + (i.level ? ' · ' + esc_(i.level) : '') + (i.lessons == 2 ? ' · double' : '') + (i.makeup ? ' · <span style="color:#3A57AB">make-up</span>' : '') +
-      (i.sameZone ? '' : '<div style="font-size:12px;color:#6B7385">' + esc_(i.sTime + ' in ' + i.sCity) + (i.sDate !== i.tDate ? ' (' + esc_(prettyShort_(i.sDate)) + ')' : '') + '</div>') + '</td></tr>';
+// ONE template for the day's lessons (teachers and students). The email body IS this card, and the attached PDF
+// is the same card (+ director's signature and stamp, penguin footer). Owner, 27 Nov 2026.
+function dayCard_(first, intro, rows, logoSrc) {
+  const list = rows.map(function (r) {
+    return '<tr><td width="150" style="width:150px;padding:14px 18px;border-top:1px solid #E6EBF5;font-weight:bold;color:#16264D;white-space:nowrap;vertical-align:top;font-size:15px">' + r.time + '</td>' +
+      '<td style="padding:14px 18px;border-top:1px solid #E6EBF5;vertical-align:top;font-size:15px;color:#232B3D">' + r.main + (r.sub ? '<div style="font-size:13px;color:#6B7385;margin-top:3px">' + r.sub + '</div>' : '') + '</td></tr>';
   }).join('');
-  const n = d.items.length;
-  const pdf = teacherDayPdf_(d);
-  return { key: key, to: d.to, attachments: pdf ? [pdf] : [], subject: 'Your lessons today: ' + n + ' lesson' + (n === 1 ? '' : 's') + ' (' + d.items[0].tTime + ' first)',
-    html: shell_(first, '<p style="margin:0 0 10px;font-size:15px">Here are your lessons for today (' + esc_(d.city) + ' time). Your signed lesson schedule is attached as a PDF.</p><table style="width:100%;border-collapse:collapse;background:#fff;border:1px solid #E6EBF5">' + rows + '</table>',
-      SITE + '/eof-admin.html', 'Open attendance', 'You’ll also get an email about 10 minutes before each lesson.'),
-    text: 'Your lessons today (' + d.city + ' time):\n' + d.items.map(function (i) { return '• ' + i.tTime + ' ' + i.student + (i.level ? ' (' + i.level + ')' : '') + (i.lessons == 2 ? ' (double)' : '') + (i.makeup ? ' (make-up)' : '') + (i.sameZone ? '' : ' — ' + i.sTime + ' in ' + i.sCity); }).join('\n') + '\n\nYour signed lesson schedule is attached (PDF).\nStaff area: ' + SITE + '/eof-admin.html' };
+  return '<table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;max-width:600px"><tr>' +
+    '<td bgcolor="#16264D" style="border:0;background-color:#16264D;width:96px;padding:20px 0 20px 26px;border-radius:14px 0 0 0"><img src="' + logoSrc + '" width="70" height="70" alt="English Online Forum" style="display:block;border-radius:50%"></td>' +
+    '<td bgcolor="#16264D" style="border:0;background-color:#16264D;padding:20px 26px 20px 14px;border-radius:0 14px 0 0">' +
+    '<div style="font-size:13px;letter-spacing:3px;color:#E3A94C;font-weight:bold;font-family:Arial,Helvetica,sans-serif">ENGLISH ONLINE FORUM</div>' +
+    '<div style="font-size:26px;font-weight:bold;color:#FFFFFF;margin-top:6px;font-family:Arial,Helvetica,sans-serif">Hello ' + esc_(first) + '!</div></td></tr>' +
+    '<tr><td colspan="2" bgcolor="#E0392C" style="background-color:#E0392C;height:5px;font-size:1px;line-height:5px">&nbsp;</td></tr>' +
+    '<tr><td colspan="2" style="border:1px solid #E6EBF5;border-top:0;padding:22px 26px 26px;font-family:Arial,Helvetica,sans-serif">' +
+    '<p style="margin:0 0 16px;font-size:16px;line-height:1.5;color:#232B3D">' + intro + '</p>' +
+    (rows.length ? '<table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;border:1px solid #E6EBF5;border-top:0">' + list + '</table>' : '') +
+    '</td></tr></table>';
 }
-// Student: one morning email per lesson day, with the day's schedule as a signed, branded PDF.
+function teacherRows_(d) {
+  return d.items.map(function (i) {
+    return { time: esc_(i.tTime), main: '<b>' + esc_(i.student) + '</b>' + (i.level ? ' · ' + esc_(i.level) : '') + (i.lessons == 2 ? ' · double' : '') + (i.makeup ? ' · <span style="color:#3A57AB">make-up</span>' : ''),
+      sub: i.sameZone ? '' : esc_(i.sTime) + ' in ' + esc_(i.sCity) + (i.sDate !== i.tDate ? ' (' + esc_(prettyShort_(i.sDate)) + ')' : '') };
+  });
+}
+function studentRows_(d) {
+  const s = d.s;
+  return d.items.map(function (i) {
+    return { time: esc_(i.sTime), main: '<b>English lesson</b> with ' + esc_(d.teacher) + (i.level || s.level ? ' · ' + esc_(i.level || s.level) : '') + (i.lessons == 2 ? ' · double' : '') + (i.makeup ? ' · <span style="color:#3A57AB">make-up</span>' : ''), sub: '' };
+  });
+}
+function mailTeacherDay_(key, d) {
+  const first = d.t ? String(d.t.name || '').split(' ')[0] : 'there', n = d.items.length, pdf = teacherDayPdf_(d);
+  const html = '<div style="font-family:Arial,Helvetica,sans-serif;max-width:600px">' + dayCard_(first, 'Here are your lessons for today (' + esc_(d.city) + ' time). Your signed lesson schedule is attached as a PDF.', teacherRows_(d), LOGO_URL) + brandFoot_() + '</div>';
+  return { key: key, to: d.to, attachments: pdf ? [pdf] : [], subject: 'EOF Teaching Schedule — ' + longDate_(d.date) + ' · ' + n + ' lesson' + (n === 1 ? '' : 's') + ', first at ' + d.items[0].tTime, html: html,
+    text: 'Your lessons today (' + d.city + ' time):\n' + d.items.map(function (i) { return '• ' + i.tTime + ' ' + i.student + (i.level ? ' (' + i.level + ')' : '') + (i.lessons == 2 ? ' (double)' : '') + (i.makeup ? ' (make-up)' : '') + (i.sameZone ? '' : ' — ' + i.sTime + ' in ' + i.sCity); }).join('\n') + '\n\nYour signed lesson schedule is attached (PDF).' };
+}
+// Student: one morning email per lesson day — the same card, with the same card as a signed PDF.
 // opt.updated = a correction that replaces an earlier email the same day.
 function mailStudentDay_(key, d, opt) {
   opt = opt || {};
   const s = d.s, first = String(s.name || '').split(' ')[0] || 'there', live = d.items, n = live.length;
+  if (opt.parent) return mailParentDay_(key, d);
   const city = (live[0] && live[0].sCity) || s.city || '';
   const times = live.map(function (i) { return i.sTime + '–' + i.sEnd; }).join(' & ');
   const pdf = studentDayPdf_(d, opt);
-  const lead = opt.updated
-    ? '<p style="margin:0 0 10px;font-size:15px"><b>Please ignore our earlier email</b> — your lessons for today have changed. ' + (n ? 'Your updated lesson schedule is attached as a PDF.' : 'You have <b>no lesson today</b>.') + '</p>'
-    : '<p style="margin:0 0 10px;font-size:15px">Good morning! You have ' + (n === 1 ? 'an English lesson' : n + ' English lessons') + ' with ' + esc_(d.teacher) + ' <b>today, ' + esc_(times) + ' (' + esc_(city) + ' time)</b>.</p>' +
-      '<p style="margin:0">Your lesson schedule for today is attached as a PDF.</p>';
-  const subject = opt.updated ? (n ? 'Updated: your English lesson today, ' + times : 'Update: no English lesson today') : 'Your English lesson today, ' + times + ' — schedule attached';
-  return { key: key, to: s.email, attachments: pdf ? [pdf] : [], subject: subject,
-    html: shell_(first, lead, SITE + '/eof-account.html', 'Open my student portal', 'Can’t make it? Tell ' + esc_(d.teacher) + ' or the school in the portal chat as early as possible.'),
+  const intro = (opt.updated ? '<b>Please ignore our earlier email</b> — your lessons for today have changed. ' : '') +
+    (n ? 'Here ' + (n === 1 ? 'is your English lesson' : 'are your English lessons') + ' for today (' + esc_(city) + ' time). Your signed lesson schedule is attached as a PDF.' : 'You have <b>no English lesson today</b>.');
+  const html = '<div style="font-family:Arial,Helvetica,sans-serif;max-width:600px">' + dayCard_(first, intro, studentRows_(d), LOGO_URL) + brandFoot_() + '</div>';
+  const subject = (opt.updated ? 'Updated EOF Lesson Schedule — ' : 'EOF Lesson Schedule — ') + longDate_(d.date) + ' · ' + (n ? times : 'no lesson today');
+  return { key: key, to: s.email, teacher: d.teacher, student: s.name, attachments: pdf ? [pdf] : [], subject: subject, html: html,
     text: 'Hello ' + first + '!\n\n' + (opt.updated ? 'Please ignore our earlier email — your lessons for today have changed.\n' : '') +
-      (n ? 'Today: ' + live.map(function (i) { return i.sTime + (i.lessons == 2 ? ' (double)' : ''); }).join(', ') + ' (' + city + ' time) with ' + d.teacher + '.\nYour lesson schedule is attached (PDF).' : 'You have no lesson today.') + '\n\nStudent portal: ' + SITE + '/eof-account.html' };
+      (n ? 'Today: ' + live.map(function (i) { return i.sTime + (i.lessons == 2 ? ' (double)' : ''); }).join(', ') + ' (' + city + ' time) with ' + d.teacher + '.\nYour signed lesson schedule is attached (PDF).' : 'You have no lesson today.') };
 }
 function mailMoved_(key, to, role, s, t, i, teacher) {
   const student = role === 'student';
@@ -512,6 +536,7 @@ function todayReport() {
 const LOGO_URL = 'https://www.englishonlineforum.com/logo-192.png';
 const ASSETS = 'https://raw.githubusercontent.com/Englishonlineschool/eof/277b3be687fde85efb36951099291ffa7a73b95e/_tools/portal-notify/assets/';
 const MASCOT_URL = ASSETS + 'mascot.png';
+const MASCOT_WEB = 'https://www.englishonlineforum.com/eof-mascot-email.png';   // emails link to the images on the website, so nothing shows up as an attachment
 let IMGS_ = null;
 function brandImages_() {
   if (IMGS_) return IMGS_;
@@ -523,25 +548,23 @@ function brandImages_() {
   return IMGS_;
 }
 function brandHead_(first) {
-  const logo = brandImages_().eoflogo;
+  const logo = true;   // hosted image (not attached)
   return '<table role="presentation" style="width:100%;border-collapse:collapse;background:#16264D;border-radius:12px 12px 0 0;border-bottom:4px solid #E0392C"><tr>' +
-    (logo ? '<td style="width:68px;padding:14px 0 14px 18px;vertical-align:middle"><img src="cid:eoflogo" width="56" height="56" alt="English Online Forum" style="display:block;border-radius:50%"></td>' : '') +
+    (logo ? '<td style="width:68px;padding:14px 0 14px 18px;vertical-align:middle"><img src="' + LOGO_URL + '" width="56" height="56" alt="English Online Forum" style="display:block;border-radius:50%"></td>' : '') +
     '<td style="padding:14px 20px 14px ' + (logo ? '12px' : '20px') + ';vertical-align:middle;color:#fff">' +
     '<div style="font-size:12px;letter-spacing:2px;color:#E3A94C;font-weight:bold">ENGLISH ONLINE FORUM</div>' +
     '<div style="font-size:20px;font-weight:bold;margin-top:4px;color:#fff">Hello ' + esc_(first) + '!</div></td></tr></table>';
 }
 function brandFoot_() {
-  const pen = brandImages_().eofmascot;
+  const pen = true;   // hosted image (not attached)
   return '<table role="presentation" style="width:100%;border-collapse:collapse;border-top:1px solid #E6EBF5;margin-top:8px"><tr>' +
-    (pen ? '<td style="width:52px;padding:10px 8px 4px 0;vertical-align:bottom"><img src="cid:eofmascot" width="44" height="58" alt="" style="display:block"></td>' : '') +
+    (pen ? '<td style="width:52px;padding:10px 8px 4px 0;vertical-align:bottom"><img src="' + MASCOT_WEB + '" width="44" height="58" alt="" style="display:block"></td>' : '') +
     '<td style="padding:10px 0 4px;vertical-align:middle;font-family:Arial,Helvetica,sans-serif">' +
     '<div style="font-size:13px;font-weight:bold;color:#16264D">Language is Freedom</div>' +
     '<div style="font-size:11px;color:#9AA0AC">English Online Forum · <a href="https://www.englishonlineforum.com" style="color:#9AA0AC">www.englishonlineforum.com</a></div></td></tr></table>';
 }
 function send_(to, subject, text, html, attachments) {
-  const imgs = brandImages_(), used = {};
-  Object.keys(imgs).forEach(function (k) { if (html.indexOf('cid:' + k) >= 0) used[k] = imgs[k]; });
-  const o = { name: 'English Online Forum', htmlBody: html, inlineImages: used };
+  const o = { name: 'English Online Forum', htmlBody: html };   // only the PDF schedule is attached — logo and mascot are linked, not attached
   if (attachments && attachments.length) o.attachments = attachments;
   MailApp.sendEmail(to, subject, text, o);
 }
@@ -598,68 +621,50 @@ function resendToday_(re) {
 // ---------- Signed lesson-schedule PDFs (EOF branding, director's signature and the school's stamp) ----------
 function img64_(k) { const b = brandImages_()[k]; return b ? 'data:image/png;base64,' + Utilities.base64Encode(b.getBytes()) : ''; }
 function longDate_(iso) { const p = iso.split('-').map(Number); return prettyShort_(iso).split(' ')[0] + ', ' + p[2] + ' ' + ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][p[1] - 1] + ' ' + p[0]; }
-function pdfPage_(title, dateIso, body) {
-  const logo = img64_('pdflogo'), sig = img64_('pdfsig'), stamp = img64_('pdfstamp'), pen = img64_('eofmascot');
-  return '<html><head><meta charset="utf-8"><style>@page{size:A4;margin:14mm 14mm 12mm}body{font-family:Arial,Helvetica,sans-serif;color:#232B3D;font-size:11pt;margin:0}' +
-    'table.l{width:100%;border-collapse:collapse;margin:6px 0 4px}table.l th{background:#16264D;color:#fff;font-size:9.5pt;text-align:left;padding:8px 10px;letter-spacing:.3px}' +
-    'table.l td{padding:9px 10px;border-bottom:1px solid #DCE2EE;font-size:10.5pt;vertical-align:top}table.l tr.z td{background:#F5F7FB}.m{color:#6B7385;font-size:9pt}</style></head><body>' +
-    '<table style="width:100%;border-collapse:collapse;background:#16264D"><tr>' +
-    (logo ? '<td style="width:78px;padding:12px 0 12px 16px"><img src="' + logo + '" width="64" height="64"></td>' : '') +
-    '<td style="padding:12px 16px;color:#fff"><div style="font-size:9pt;letter-spacing:2.5px;color:#E3A94C;font-weight:bold">ENGLISH ONLINE FORUM</div>' +
-    '<div style="font-size:17pt;font-weight:bold;color:#fff;margin-top:3px">' + esc_(title) + '</div>' +
-    '<div style="font-size:10pt;color:#C9D2E6;margin-top:2px">' + esc_(longDate_(dateIso)) + '</div></td></tr></table>' +
-    '<div style="height:4px;background:#E0392C"></div>' +
-    '<div style="padding:18px 4px 0">' + body + '</div>' +
-    '<table style="border-collapse:collapse;margin-top:22px"><tr><td style="vertical-align:bottom;width:240px">' +
-    '<div style="font-size:10.5pt;margin-bottom:2px">Warm regards,</div>' +
-    (sig ? '<img src="' + sig + '" width="170" style="display:block;margin:2px 0 -4px">' : '') +
-    '<div style="border-top:1px solid #9AA0AC;width:220px;padding-top:4px;font-weight:bold;color:#16264D">Mashel Auma</div>' +
-    '<div style="font-size:9.5pt;color:#B92C21;font-style:italic">Director, English Online Forum</div></td>' +
-    '<td style="vertical-align:bottom;padding:0 0 4px 0">' + (stamp ? '<img src="' + stamp + '" width="112" height="112">' : '') + '</td></tr></table>' +
-    '<table style="width:100%;border-collapse:collapse;margin-top:18px;border-top:1px solid #DCE2EE"><tr>' +
-    (pen ? '<td style="width:40px;padding-top:6px;vertical-align:bottom"><img src="' + pen + '" width="34" height="45"></td>' : '') +
-    '<td style="padding-top:8px;vertical-align:middle"><div style="font-weight:bold;color:#16264D;font-size:10pt">Language is Freedom</div>' +
-    '<div class="m">English Online Forum · www.englishonlineforum.com · This schedule was issued automatically by the EOF student portal.</div></td></tr></table>' +
-    '</body></html>';
+// The PDF is the same card as the email, plus the director's signature with the school stamp, and the penguin footer.
+function pdfDoc_(cardHtml) {
+  const sig = img64_('pdfsig'), stamp = img64_('pdfstamp'), pen = img64_('eofmascot');
+  return '<html><head><meta charset="utf-8"></head><body style="font-family:Arial,Helvetica,sans-serif;color:#232B3D;margin:0">' + cardHtml +
+    '<table cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin:22px 0 0 4px"><tr><td style="vertical-align:bottom;width:240px">' +
+    (sig ? '<img src="' + sig + '" width="150">' : '') +
+    '<div style="border-top:1px solid #9AA0AC;width:210px;padding-top:4px;font-weight:bold;color:#16264D;font-size:14px">Mashel Auma</div>' +
+    '<div style="font-size:12px;color:#B92C21;font-style:italic">Director, English Online Forum</div></td>' +
+    '<td style="vertical-align:bottom;padding:0 0 2px 0">' + (stamp ? '<img src="' + stamp + '" width="100" height="100">' : '') + '</td></tr></table>' +
+    '<table cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin-top:16px;border-top:1px solid #E6EBF5;width:100%;max-width:600px"><tr>' +
+    (pen ? '<td style="width:52px;padding-top:8px;vertical-align:bottom"><img src="' + pen + '" width="44" height="58"></td>' : '') +
+    '<td style="padding-top:10px;vertical-align:middle"><div style="font-size:13px;font-weight:bold;color:#16264D">Language is Freedom</div>' +
+    '<div style="font-size:11px;color:#9AA0AC">English Online Forum · www.englishonlineforum.com</div></td></tr></table></body></html>';
 }
 function pdfBlob_(html, name) { return Utilities.newBlob(html, 'text/html', name + '.html').getAs('application/pdf').setName(name + '.pdf'); }
-
 function studentDayPdf_(d, opt) {
   try {
-    const s = d.s, first = String(s.name || '').split(' ')[0], items = d.items, city = (items[0] && items[0].sCity) || s.city || '';
-    const rows = items.map(function (i, n) {
-      return '<tr' + (n % 2 ? ' class="z"' : '') + '><td><b>' + (n + 1) + '</b></td><td><b style="color:#16264D">' + esc_(i.sTime) + ' – ' + esc_(i.sEnd) + '</b><div class="m">' + esc_(i.sCity) + ' time</div></td>' +
-        '<td>' + esc_(d.teacher) + '</td><td>' + (i.lessons == 2 ? 'Double lesson' : 'Single lesson') + (i.makeup ? '<div class="m" style="color:#3A57AB">Make-up' + (i.fromDate ? ' for ' + esc_(prettyShort_(i.fromDate)) : '') + '</div>' : '') + (i.note ? '<div class="m">' + esc_(i.note) + '</div>' : '') + '</td>' +
-        '<td>' + esc_(i.level || s.level || '—') + '</td></tr>';
-    }).join('');
-    const changed = (d.changed || []).map(function (L) { return '<li>' + esc_(L.time) + ' — ' + (L.status === 'cancelled' ? 'cancelled' : 'moved to ' + esc_(L.movedDate ? prettyShort_(L.movedDate) : 'another day') + (L.movedTime ? ', ' + esc_(L.movedTime) : '')) + '</li>'; }).join('');
-    const body = (opt.updated ? '<div style="background:#FFF3DD;border:1px solid #F0D29A;color:#7A5410;padding:8px 12px;border-radius:6px;margin-bottom:12px;font-size:10pt"><b>Updated schedule</b> — this replaces the schedule we sent you earlier today.</div>' : '') +
-      '<p style="font-size:12pt;margin:0 0 8px">Dear ' + esc_(first) + ',</p>' +
-      '<p style="margin:0 0 10px;line-height:1.5">Warm greetings from all of us at English Online Forum! We hope you are having a lovely day. ' +
-      (items.length ? 'Here ' + (items.length === 1 ? 'is your English lesson' : 'are your English lessons') + ' for today. Your teacher, <b>' + esc_(d.teacher) + '</b>, is looking forward to seeing you.' : 'Please note that you have <b>no English lesson today</b>.') + '</p>' +
-      (items.length ? '<table class="l"><tr><th style="width:24px">#</th><th>Time (' + esc_(city) + ')</th><th>Teacher</th><th>Lesson</th><th>Level</th></tr>' + rows + '</table>' : '') +
-      (changed ? '<p style="margin:10px 0 2px" class="m">Changes today:</p><ul style="margin:0;padding-left:18px;font-size:10pt;color:#6B7385">' + changed + '</ul>' : '') +
-      '<p style="margin:12px 0 0;line-height:1.5">Please join a few minutes early with your book, notebook and a good internet connection. If you can\'t attend, let your teacher or the school know in the student portal chat as early as possible.</p>';
-    return pdfBlob_(pdfPage_(opt.updated ? 'Updated Lesson Schedule' : 'Today\'s Lesson Schedule', d.date, body), 'EOF lesson schedule ' + d.date + ' - ' + s.name);
+    const s = d.s, first = String(s.name || '').split(' ')[0], n = d.items.length, city = (d.items[0] && d.items[0].sCity) || s.city || '';
+    const intro = (opt.updated ? '<b>Updated schedule</b> — this replaces the one we sent earlier today. ' : '') +
+      (n ? 'Here ' + (n === 1 ? 'is your English lesson' : 'are your English lessons') + ' for ' + esc_(longDate_(d.date)) + ' (' + esc_(city) + ' time).' : 'You have <b>no English lesson</b> on ' + esc_(longDate_(d.date)) + '.');
+    return pdfBlob_(pdfDoc_(dayCard_(first, intro, studentRows_(d), img64_('pdflogo'))), 'EOF lesson schedule ' + d.date + ' - ' + s.name);
   } catch (e) { console.warn('student PDF failed: ' + e); return null; }
 }
 function teacherDayPdf_(d) {
   try {
-    const t = d.t || {}, name = t.title ? String(t.title).replace(/\.?$/, '.') + ' ' + String(t.name || '').split(' ')[0] : (t.name || 'Teacher');
-    const rows = d.items.map(function (i, n) {
-      return '<tr' + (n % 2 ? ' class="z"' : '') + '><td><b>' + (n + 1) + '</b></td><td><b style="color:#16264D">' + esc_(i.tTime) + ' – ' + esc_(i.tEnd) + '</b><div class="m">' + esc_(i.tCity) + '</div></td>' +
-        '<td><b>' + esc_(i.student) + '</b>' + (i.makeup ? '<div class="m" style="color:#3A57AB">Make-up' + (i.fromDate ? ' for ' + esc_(prettyShort_(i.fromDate)) : '') + '</div>' : '') + '</td>' +
-        '<td>' + esc_(i.level || '—') + '</td><td>' + esc_(i.sTime) + ' – ' + esc_(i.sEnd) + '<div class="m">' + esc_(i.sCity) + (i.sDate !== i.tDate ? ', ' + esc_(prettyShort_(i.sDate)) : '') + '</div></td>' +
-        '<td>' + (i.lessons == 2 ? 'Double' : 'Single') + '</td></tr>';
-    }).join('');
-    const body = '<p style="font-size:12pt;margin:0 0 8px">Dear ' + esc_(name) + ',</p>' +
-      '<p style="margin:0 0 10px;line-height:1.5">Good morning, and thank you for everything you do for our students. Here is your teaching schedule for today — <b>' + d.items.length + ' lesson' + (d.items.length === 1 ? '' : 's') + '</b>, with times in ' + esc_(d.city) + ' and in each student\'s city.</p>' +
-      '<table class="l"><tr><th style="width:24px">#</th><th>Your time</th><th>Student</th><th>Level</th><th>Student\'s city time</th><th>Lesson</th></tr>' + rows + '</table>' +
-      '<p style="margin:12px 0 0;line-height:1.5">Please mark attendance in the staff area after each lesson, and use ↻ Reschedule if a lesson needs to move. Have a wonderful day of teaching!</p>';
-    return pdfBlob_(pdfPage_('Teaching Schedule', d.date, body), 'EOF teaching schedule ' + d.date + ' - ' + (t.name || 'teacher'));
+    const t = d.t || {}, first = String(t.name || 'Teacher').split(' ')[0];
+    const intro = 'Here are your lessons for ' + esc_(longDate_(d.date)) + ' (' + esc_(d.city) + ' time).';
+    return pdfBlob_(pdfDoc_(dayCard_(first, intro, teacherRows_(d), img64_('pdflogo'))), 'EOF teaching schedule ' + d.date + ' - ' + (t.name || 'teacher'));
   } catch (e) { console.warn('teacher PDF failed: ' + e); return null; }
 }
 
+// SAMPLE (run by hand): today's REAL teaching-schedule email for Mr. Mashel, plus one student's email for today,
+// both to mashelauma@gmail.com only.
+function sendPdfSamplesToMe() {
+  CacheService.getScriptCache().remove('students');
+  const fake = { getProperty: function () { return null; } }, out = [];
+  let student = null;
+  planReminders_(new Date(), fake, { force: true, all: true }).forEach(function (m) {
+    if (/^r:tm:/.test(m.key) && m.to === MASHEL_EMAIL) { send_(MASHEL_EMAIL, m.subject, m.text, m.html, m.attachments); out.push(m.subject); }
+    if (/^r:md:/.test(m.key) && (!student || /latika/.test(m.to))) student = m;
+  });
+  if (student) { send_(MASHEL_EMAIL, '[Sample — what ' + student.to + ' receives] ' + student.subject, student.text, student.html, student.attachments); out.push('student sample: ' + student.subject); }
+  console.log('Sent to ' + MASHEL_EMAIL + ':\n' + out.join('\n'));
+}
 
 // ---------- Firestore writes (one-off fixes, run by hand) ----------
 function enc_(v) {
@@ -711,4 +716,276 @@ function previewTodayEmails() {
     if (/^r:md:/.test(m.key)) { send_(SCHOOL_EMAIL, '[Preview for ' + m.to + '] ' + m.subject, m.text, '<p style="font-family:Arial;color:#6B7385;font-size:13px">Preview of the email for <b>' + esc_(m.to) + '</b> (not sent to the student):</p>' + m.html, m.attachments); out.push('Student ' + m.to + ': ' + m.subject); }
   });
   console.log('Previews sent (' + out.length + '):\n' + out.join('\n'));
+}
+
+// ONE-OFF (run by hand): send every TEACHER who has lessons today her signed teaching-schedule email (with PDF) now,
+// even if an earlier version went out today. Mr. Mashel's goes to mashelauma@gmail.com. Students get nothing.
+function sendTeachersTodayNow() {
+  CacheService.getScriptCache().remove('students');
+  const props = PropertiesService.getScriptProperties(), fake = { getProperty: function () { return null; } };
+  const out = [];
+  planReminders_(new Date(), fake, { force: true, all: true }).forEach(function (m) {
+    if (!/^r:tm:/.test(m.key)) return;
+    send_(m.to, m.subject, m.text, m.html, m.attachments); props.setProperty(m.key, todayUtc_()); out.push(m.to + ' — ' + m.subject);
+  });
+  console.log('Teacher schedules sent (' + out.length + '):\n' + out.join('\n'));
+}
+
+// ONE-OFF: Mr. Mashel's teaching schedule for today again, as a new email (not in a thread).
+function resendMyScheduleNow() {
+  CacheService.getScriptCache().remove('students');
+  const fake = { getProperty: function () { return null; } }, out = [];
+  planReminders_(new Date(), fake, { force: true, all: true }).forEach(function (m) {
+    if (/^r:tm:/.test(m.key) && m.to === MASHEL_EMAIL) { send_(m.to, m.subject, m.text, m.html, m.attachments); out.push(m.subject); }
+  });
+  console.log('Sent to ' + MASHEL_EMAIL + ': ' + (out.join(' | ') || 'nothing — no lessons today'));
+}
+
+// SAMPLE (run by hand): everything that goes out for Mr. Mashel's lessons today — his teaching schedule and the email
+// each of his students receives — all sent ONLY to mashelauma@gmail.com.
+function sendMyLessonSamples() {
+  CacheService.getScriptCache().remove('students');
+  const fake = { getProperty: function () { return null; } }, out = [];
+  planReminders_(new Date(), fake, { force: true, all: true }).forEach(function (m) {
+    if (/^r:tm:/.test(m.key) && m.to === MASHEL_EMAIL) { send_(MASHEL_EMAIL, m.subject, m.text, m.html, m.attachments); out.push('you: ' + m.subject); }
+    if (/^r:md:/.test(m.key) && /mashel/i.test(m.teacher || '')) { send_(MASHEL_EMAIL, '[Sample — what ' + m.student + ' receives] ' + m.subject, m.text, m.html, m.attachments); out.push(m.student + ': ' + m.subject); }
+  });
+  console.log('Sent to ' + MASHEL_EMAIL + ' (' + out.length + '):\n' + out.join('\n'));
+}
+
+// PREVIEW (run by hand): each student's email for today (with PDF) → englishonlineforum@gmail.com only.
+function previewStudentsToday() {
+  CacheService.getScriptCache().remove('students');
+  const fake = { getProperty: function () { return null; } }, out = [];
+  planReminders_(new Date(), fake, { force: true, all: true }).forEach(function (m) {
+    if (!/^r:md:/.test(m.key)) return;
+    send_(SCHOOL_EMAIL, '[Preview for ' + (m.student || m.to) + '] ' + m.subject, m.text, m.html, m.attachments); out.push(m.student + ' <' + m.to + '>: ' + m.subject);
+  });
+  console.log('Student previews sent to ' + SCHOOL_EMAIL + ' (' + out.length + '):\n' + out.join('\n'));
+}
+
+// DIAGNOSTIC (run by hand, read-only): every student's lesson package as saved in the database.
+function packageReport() {
+  const rows = list_('students').filter(function (s) { return s.package || (s.packageHistory && s.packageHistory.length); }).map(function (s) {
+    const p = s.package || {};
+    return s.name + ' | ' + (s.status || 'active') + ' | bought ' + (p.lessons || '—') + ' | already used ' + (p.usedBefore == null ? '—' : p.usedBefore) + ' | from ' + (p.start || '—') + ' | history ' + ((s.packageHistory || []).length);
+  });
+  console.log('Students with a package (' + rows.length + '):\n' + rows.join('\n'));
+}
+
+
+// =====================================================================================================
+// PARENTS, LESSON-PACKAGE ALERTS, MONTHLY REPORTS, WEEKLY BACKUP (added 2 Dec 2026)
+// =====================================================================================================
+// • Parent / guardian email (admin → student form, stored with the phone numbers in students/{id}/private/contact
+//   as `parentEmail`): the parent gets a copy of the student's morning lesson email (same signed PDF), and on the 1st
+//   of every month a short progress report for the month before (also as a signed PDF). Students with
+//   remindEmail == false: no lesson emails to the parent either.
+// • Lesson packages (every hour): the school gets ONE email when a student uses the last lesson of her package,
+//   and one when she first goes over it. Counting = the portal's: "lessons already used" + every lesson marked
+//   Present since the package start (double = 2), + absences when "Absences also use up a lesson" is on.
+// • Backup (every Saturday 03:00 Bishkek): every Firestore document (students and all their records, chats, files,
+//   teachers, placement tests …) is saved as one gzipped JSON file in the Drive folder "EOF Portal Backups";
+//   the newest 8 are kept. If a backup fails, the school gets an email.
+const wantsParent_ = function (s) { return !!s.parentEmail && s.remindEmail !== false; };
+const MONTHS_ = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+// Parent emails for the given students (from the admin-only contact records), cached for 15 minutes.
+function parentEmails_(students) {
+  const c = CacheService.getScriptCache(), hit = c.get('parentEmails');
+  if (hit) return JSON.parse(hit);
+  const out = {};
+  for (let i = 0; i < students.length; i += 100) {
+    const part = students.slice(i, i + 100);
+    try {
+      const root = 'projects/' + PROJECT + '/databases/(default)/documents/';
+      const res = fetch_(BASE + ':batchGet', { documents: part.map(function (s) { return root + 'students/' + s.id + '/private/contact'; }) });
+      (res || []).forEach(function (r) {
+        if (!r.found) return;
+        const d = doc_(r.found), sid = String(r.found.name).split('/').slice(-3)[0], e = String(d.parentEmail || '').trim();
+        if (/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(e)) out[sid] = e;
+      });
+    } catch (e) { console.warn('parent emails: ' + e); }
+  }
+  try { c.put('parentEmails', JSON.stringify(out), 900); } catch (e) { }
+  return out;
+}
+
+// The parent's copy of the morning lesson email
+function mailParentDay_(key, d) {
+  const s = d.s, child = String(s.name || '').split(' ')[0] || 'your child', live = d.items, n = live.length;
+  const city = (live[0] && live[0].sCity) || s.city || '';
+  const parentFirst = String(s.parentName || '').trim().split(' ')[0] || 'there';
+  const times = live.map(function (i) { return i.sTime + '–' + i.sEnd; }).join(' & ');
+  const intro = 'Here ' + (n === 1 ? 'is ' + esc_(child) + '\'s English lesson' : 'are ' + esc_(child) + '\'s English lessons') + ' for today (' + esc_(city) + ' time) with ' + esc_(d.teacher) + '. The signed lesson schedule is attached as a PDF.';
+  let pdf = null;
+  try { pdf = pdfBlob_(pdfDoc_(dayCard_(parentFirst, intro.replace(' The signed lesson schedule is attached as a PDF.', ''), studentRows_(d), img64_('pdflogo'))), 'EOF lesson schedule ' + d.date + ' - ' + s.name); } catch (e) { console.warn('parent PDF: ' + e); }
+  const html = '<div style="font-family:Arial,Helvetica,sans-serif;max-width:600px">' + dayCard_(parentFirst, intro, studentRows_(d), LOGO_URL) + brandFoot_() + '</div>';
+  return { key: key, to: s.parentEmail, attachments: pdf ? [pdf] : [], html: html,
+    subject: 'EOF Lesson Schedule for ' + s.name + ' — ' + longDate_(d.date) + ' · ' + times,
+    text: 'Hello ' + parentFirst + '!\n\nToday ' + child + ' has English at ' + live.map(function (i) { return i.sTime + (i.lessons == 2 ? ' (double)' : ''); }).join(', ') + ' (' + city + ' time) with ' + d.teacher + '.\nThe signed lesson schedule is attached (PDF).' };
+}
+
+// ---------- Every hour ----------
+function hourlyJobs() {
+  const lock = LockService.getScriptLock(); if (!lock.tryLock(10000)) return;
+  try {
+    try { packageAlerts_(); } catch (e) { console.warn('package alerts: ' + e); }
+    try { monthlyReports_(new Date()); } catch (e) { console.warn('monthly reports: ' + e); }
+  } finally { lock.releaseLock(); }
+}
+
+// Lesson package of one student, counted exactly like the portal (eof-lessons.js → packageUsage)
+function packageOf_(s, att) {
+  const pkg = s.package || null, total = +(pkg && pkg.lessons) || 0;
+  if (!total) return null;
+  let used = Math.max(0, Math.round(+(pkg.usedBefore || 0)));
+  const slots = s.lessonSlots || {};
+  att.forEach(function (x) {
+    const d = x.date || String(x.id).slice(0, 10);
+    if (pkg.start && d < pkg.start) return;
+    if (x.status === 'present' || (pkg.countAbsent && x.status === 'absent')) used += +(x.lessons || (slots[dayKeyOf_(d)] || {}).lessons || 1);
+  });
+  return { used: used, total: total, over: Math.max(0, used - total), left: Math.max(0, total - used), start: pkg.start || '', state: used > total ? 'over' : used === total ? 'done' : 'progress' };
+}
+function packageAlerts_() {
+  const props = PropertiesService.getScriptProperties(), news = [];
+  listStudents_().filter(function (s) { return (s.status || 'active') === 'active' && s.package && +s.package.lessons; }).forEach(function (s) {
+    const u = packageOf_(s, list_('students/' + s.id + '/attendance'));
+    if (!u || u.state === 'progress') return;
+    const k = 'pk:' + s.id + ':' + (u.start || '-') + ':' + u.total + ':' + u.state;
+    if (props.getProperty(k)) return;
+    props.setProperty(k, todayUtc_());
+    news.push({ s: s, u: u });
+  });
+  if (!news.length) return 0;
+  const rows = news.map(function (x) {
+    return { time: '<span style="color:' + (x.u.state === 'over' ? '#B92C21' : '#1E6B3A') + '">' + x.u.used + ' / ' + x.u.total + '</span>',
+      main: '<b>' + esc_(x.s.name) + '</b>' + (x.s.teacher ? ' · ' + esc_(x.s.teacher) : ''),
+      sub: x.u.state === 'over' ? x.u.over + ' lesson' + (x.u.over === 1 ? '' : 's') + ' over the package' : 'Every lesson in the package is used' };
+  });
+  const intro = (news.length === 1 ? 'This student\'s lesson package needs renewing:' : 'These students\' lesson packages need renewing:') +
+    ' (lessons used / lessons bought). Start a new package in the portal: Students → the student → Lesson package.';
+  const html = '<div style="font-family:Arial,Helvetica,sans-serif;max-width:600px">' + dayCard_('Mashel', intro, rows, LOGO_URL) +
+    '<p style="font-size:14px"><a href="' + SITE + '/eof-admin.html" style="color:#E0392C;font-weight:bold">Open the admin area →</a></p>' + brandFoot_() + '</div>';
+  send_(SCHOOL_EMAIL, 'Lesson packages to renew: ' + news.map(function (x) { return x.s.name + ' ' + x.u.used + '/' + x.u.total; }).join(', '),
+    news.map(function (x) { return '• ' + x.s.name + ': ' + x.u.used + ' of ' + x.u.total + ' lessons used' + (x.u.over ? ' (' + x.u.over + ' over)' : ''); }).join('\n'), html);
+  return news.length;
+}
+
+// ---------- Monthly progress report for parents (1st of the month, from 10:00 Bishkek) ----------
+function monthlyReports_(now, opt) {
+  opt = opt || {};
+  const loc = localParts_(now, 'Asia/Bishkek');
+  if (!opt.force && (Number(loc.date.slice(8, 10)) !== 1 || loc.hour < 10)) return 0;
+  const props = PropertiesService.getScriptProperties();
+  const first = addDays_(loc.date.slice(0, 8) + '01', -1).slice(0, 8) + '01';     // first day of last month
+  const last = addDays_(loc.date.slice(0, 8) + '01', -1);                          // last day of last month
+  const ym = first.slice(0, 7), label = MONTHS_[Number(first.slice(5, 7)) - 1] + ' ' + first.slice(0, 4);
+  const students = listStudents_().filter(function (s) { return (s.status || 'active') === 'active' && s.portalBlocked !== true; });
+  const pe = parentEmails_(students), teachers = list_('teachers');
+  let sent = 0;
+  students.forEach(function (s) {
+    const to = opt.to || pe[s.id]; if (!to || (!opt.to && s.remindEmail === false)) return;
+    if (opt.only && !opt.only.test(s.name)) return;
+    const k = 'mr:' + s.id + ':' + ym + (opt.to ? ':test' : '');
+    if (!opt.force && props.getProperty(k)) return;
+    const r = report_(s, first, last, teachers);
+    const parentFirst = String(s.parentName || '').trim().split(' ')[0] || 'there', child = String(s.name || '').split(' ')[0];
+    const intro = 'Here is ' + esc_(child) + '\'s English report for <b>' + esc_(label) + '</b>' + (r.teacher ? ', from ' + esc_(r.teacher) : '') + '.';
+    let pdf = null;
+    try { pdf = pdfBlob_(pdfDoc_(dayCard_(parentFirst, intro, r.rows, img64_('pdflogo'))), 'EOF monthly report ' + ym + ' - ' + s.name); } catch (e) { console.warn('report PDF: ' + e); }
+    const html = '<div style="font-family:Arial,Helvetica,sans-serif;max-width:600px">' + dayCard_(parentFirst, intro + ' The signed report is attached as a PDF.', r.rows, LOGO_URL) + brandFoot_() + '</div>';
+    try {
+      send_(to, 'EOF Monthly Report — ' + s.name + ' — ' + label, 'Hello ' + parentFirst + '!\n\n' + child + '\'s English report for ' + label + ':\n' + r.text + '\n\nThe signed report is attached (PDF).', html, pdf ? [pdf] : []);
+      props.setProperty(k, todayUtc_()); sent++;
+    } catch (e) { console.warn('report to ' + to + ': ' + e); }
+  });
+  if (sent && !opt.to) console.log('Sent ' + sent + ' monthly report(s) for ' + label);
+  return sent;
+}
+// What happened in one student's month: attendance, package, badges, results, homework, teacher's comments
+function report_(s, first, last, teachers) {
+  const inMonth = function (d) { return d && d >= first && d <= last; };
+  const tsDay = function (t) { return t ? String(t).slice(0, 10) : ''; };
+  const att = list_('students/' + s.id + '/attendance');
+  let present = 0, absent = 0, cancelled = 0;
+  att.forEach(function (x) {
+    const d = x.date || String(x.id).slice(0, 10); if (!inMonth(d)) return;
+    const n = +(x.lessons || ((s.lessonSlots || {})[dayKeyOf_(d)] || {}).lessons || 1);
+    if (x.status === 'present') present += n; else if (x.status === 'absent') absent += 1; else if (x.status === 'cancelled') cancelled += 1;
+  });
+  const feed = list_('students/' + s.id + '/feed').filter(function (f) { return f.byRole !== 'student' && inMonth(f.date || tsDay(f.at)); });
+  const badges = feed.filter(function (f) { return f.type === 'award'; }).map(function (f) { return String(f.title || '').replace(/^New badge:\s*/i, ''); });
+  const results = feed.filter(function (f) { return f.type === 'result'; }).map(function (f) { return f.title; });
+  const certs = feed.filter(function (f) { return f.cert; }).map(function (f) { return f.title; });
+  let hw = [];
+  try { hw = list_('students/' + s.id + '/homework').filter(function (h) { return inMonth(h.due) || inMonth(tsDay(h.setAt)); }); } catch (e) { }
+  const hwDone = hw.filter(function (h) { return h.status !== 'set'; }).length;
+  const marks = hw.filter(function (h) { return h.mark && h.mark.score !== '' && h.mark.score != null; }).map(function (h) { return h.title + ': ' + h.mark.score + (h.mark.outOf ? '/' + h.mark.outOf : ''); });
+  const lastComment = feed.filter(function (f) { return f.type === 'comment' && !/^(New homework|Homework marked)/.test(String(f.title || '')); }).sort(function (a, b) { return String(b.at).localeCompare(String(a.at)); })[0];
+  const u = packageOf_(s, att);
+  const t = teachers.filter(function (x) { return norm_(x.name) === norm_(s.teacher); })[0];
+  const teacher = t && t.title ? String(t.title).replace(/\.?$/, '.') + ' ' + t.name : (s.teacher ? (isMashel_(s.teacher) ? 'Mr. Mashel Auma' : s.teacher) : '');
+  const rows = [], text = [];
+  const add = function (k, v, sub) { rows.push({ time: esc_(k), main: v, sub: sub || '' }); text.push('• ' + k + ': ' + String(v).replace(/<[^>]+>/g, '') + (sub ? ' (' + String(sub).replace(/<[^>]+>/g, '').replace(/&amp;/g, '&') + ')' : '')); };
+  add('Lessons', '<b>' + present + '</b> lesson' + (present === 1 ? '' : 's') + ' attended', [absent ? absent + ' absent' : '', cancelled ? cancelled + ' cancelled' : ''].filter(Boolean).join(' · '));
+  if (u) add('Package', '<b>' + u.used + ' / ' + u.total + '</b> lessons used', u.state === 'over' ? 'Please speak to the school about the next package.' : u.state === 'done' ? 'Every lesson in the package is used — time for the next one.' : '');
+  if (hw.length) add('Homework', '<b>' + hwDone + ' of ' + hw.length + '</b> handed in', marks.length ? esc_(marks.join(' · ')) : '');
+  if (badges.length) add('Badges', esc_(badges.join(', ')));
+  if (results.length) add('Results', esc_(results.join(' · ')));
+  if (certs.length) add('Certificates', esc_(certs.join(' · ')));
+  if (s.level) add('Level', '<b>' + esc_(s.level) + '</b>' + (s.course ? ' · ' + esc_(s.course) : ''));
+  if (lastComment) add('Teacher\'s note', esc_(clip_(lastComment.body || lastComment.title, 300)));
+  return { rows: rows, text: text.join('\n'), teacher: teacher };
+}
+// SAMPLE (run by hand): last month's report for every student who has a parent email — sent ONLY to mashelauma@gmail.com.
+function sendReportSamplesToMe() { CacheService.getScriptCache().remove('parentEmails'); return monthlyReports_(new Date(), { force: true, to: MASHEL_EMAIL }); }
+
+// ---------- Weekly backup to Google Drive ----------
+function backupNow() {
+  try {
+    const started = Date.now(), docs = {};
+    let count = 0;
+    const dump = function (path) {   // path = collection path; saves its documents and their sub-collections
+      let token = '';
+      do {
+        const j = fetch_(BASE + '/' + path + '?pageSize=300' + (token ? '&pageToken=' + encodeURIComponent(token) : ''));
+        (j.documents || []).forEach(function (d) {
+          const rel = String(d.name).split('/documents/')[1];
+          docs[rel] = { fields: d.fields || {}, updateTime: d.updateTime }; count++;
+          const subs = fetch_(BASE + '/' + rel + ':listCollectionIds', { pageSize: 100 }).collectionIds || [];
+          subs.forEach(function (c) { dump(rel + '/' + c); });
+        });
+        token = j.nextPageToken || '';
+      } while (token);
+    };
+    const tops = fetch_(BASE + ':listCollectionIds', { pageSize: 100 }).collectionIds || [];
+    tops.forEach(dump);
+    const stamp = Utilities.formatDate(new Date(), 'Asia/Bishkek', 'yyyy-MM-dd_HHmm');
+    const json = JSON.stringify({ project: PROJECT, exportedAt: new Date().toISOString(), collections: tops, count: count, format: 'Firestore REST documents (fields as in the REST API)', docs: docs });
+    const blob = Utilities.gzip(Utilities.newBlob(json, 'application/json', 'eof-portal-backup-' + stamp + '.json'), 'eof-portal-backup-' + stamp + '.json.gz');
+    const folder = backupFolder_();
+    folder.createFile(blob);
+    // keep the newest 8 backups
+    const files = [], it = folder.getFiles();
+    while (it.hasNext()) files.push(it.next());
+    files.filter(function (f) { return /^eof-portal-backup-/.test(f.getName()); }).sort(function (a, b) { return b.getDateCreated() - a.getDateCreated(); })
+      .slice(8).forEach(function (f) { f.setTrashed(true); });
+    const msg = 'Backup saved: ' + count + ' documents, ' + Math.round(blob.getBytes().length / 1024) + ' KB (gzipped), in ' + Math.round((Date.now() - started) / 1000) + ' s.';
+    console.log(msg);
+    return msg;
+  } catch (e) {
+    console.warn('backup failed: ' + e);
+    MailApp.sendEmail(SCHOOL_EMAIL, 'EOF portal backup FAILED', 'The weekly backup of the student portal to Google Drive did not work:\n\n' + e + '\n\nIt will try again next Saturday. To try now: open the Apps Script project "EOF portal notifications" and run backupNow.', { name: 'English Online Forum' });
+    throw e;
+  }
+}
+function backupFolder_() {
+  const props = PropertiesService.getScriptProperties(), id = props.getProperty('backupFolder');
+  if (id) { try { return DriveApp.getFolderById(id); } catch (e) { } }
+  const f = DriveApp.createFolder('EOF Portal Backups');
+  f.setDescription('Weekly backups of the English Online Forum student portal (Firestore), made by the Apps Script project "EOF portal notifications". The newest 8 are kept.');
+  props.setProperty('backupFolder', f.getId());
+  return f;
 }

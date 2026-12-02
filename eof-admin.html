@@ -293,6 +293,7 @@
       <div class="grid-2">
         <div class="field"><label for="fParentName">Name and surname</label><input class="input" id="fParentName" autocomplete="off"></div>
         <div class="field admin-only"><label for="fParentPhone">Phone / WhatsApp</label><input class="input" id="fParentPhone" autocomplete="off" type="tel"></div>
+        <div class="field admin-only"><label for="fParentEmail">Email <span class="hint" style="display:inline">(gets the lesson emails and a monthly report)</span></label><input class="input" id="fParentEmail" autocomplete="off" type="email" placeholder="parent@example.com"></div>
       </div>
 
       <div class="admin-only" id="agreementSec">
@@ -902,8 +903,8 @@ function openModal(s) {
   $("fSchool").value = s?.school || "";
   $("fJob").value = s?.occupation || "";
   $("fParentName").value = s?.parentName || "";
-  $("fParentPhone").value = "";
-  contact = { phone: "", parentPhone: "" };
+  $("fParentPhone").value = ""; $("fParentEmail").value = "";
+  contact = { phone: "", parentPhone: "", parentEmail: "" };
   { const ag = s?.agreement || {};
     $("fAgLength").value = ag.length || ""; $("fAgStart").value = ag.start || ""; $("fAgDate").value = ag.date || "";
     $("fAgRef").value = ag.ref || ""; $("fAgIssued").checked = !!ag.issued;
@@ -937,13 +938,13 @@ function openModal(s) {
   if (!TEACHER) setTimeout(() => $("fName").focus(), 50);
 }
 // Phone numbers live in a separate admin-only record: students/{id}/private/contact
-let contact = { phone: "", parentPhone: "" };
+let contact = { phone: "", parentPhone: "", parentEmail: "" };
 async function loadContact(s) {
   try {
     const c = await getDoc(doc(db, "students", s.uid, "private", "contact"));
     if (editing !== s) return;
-    contact = { phone: c.data()?.phone || "", parentPhone: c.data()?.parentPhone || "" };
-    $("fPhone").value = contact.phone; $("fParentPhone").value = contact.parentPhone;
+    contact = { phone: c.data()?.phone || "", parentPhone: c.data()?.parentPhone || "", parentEmail: c.data()?.parentEmail || "" };
+    $("fPhone").value = contact.phone; $("fParentPhone").value = contact.parentPhone; $("fParentEmail").value = contact.parentEmail;
   } catch (e) { console.warn("contact", e); }
 }
 function closeModal() { $("studentModal").classList.add("hidden"); editing = null; closePop(); }
@@ -1013,7 +1014,8 @@ $("studentForm").addEventListener("submit", async e => {
     data.referredBy = refName ? { name: hit ? hit.name : refName, sid: hit ? hit.uid : null } : null;
     data.agreement = formAgreement();
   }
-  const phones = { phone: $("fPhone").value.trim(), parentPhone: $("fParentPhone").value.trim() };
+  const phones = { phone: $("fPhone").value.trim(), parentPhone: $("fParentPhone").value.trim(), parentEmail: $("fParentEmail").value.trim().toLowerCase() };
+  if (phones.parentEmail && !/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(phones.parentEmail)) { $("fParentEmail").focus(); toast("Check the parent's email address.", "bad"); return; }
   const email = $("fEmail").value.trim().toLowerCase();
   if (!data.name) { $("formErr").textContent = "Please enter the student's name."; return; }
   if ($("fCountry").value.trim() && !findCountry($("fCountry").value)) { $("formErr").textContent = "Choose the country of residence from the list."; $("fCountry").focus(); return; }
