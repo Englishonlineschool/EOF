@@ -5,12 +5,18 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Admin | English Online Forum</title>
 <meta name="robots" content="noindex">
+<link rel="manifest" href="manifest-staff.webmanifest">
+<meta name="theme-color" content="#16264D">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="EOF Staff">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="eof-portal.css?v=30">
+<link rel="stylesheet" href="eof-portal.css?v=31">
 </head>
 <body>
 <header class="portal-top">
@@ -29,7 +35,8 @@
 
   <div id="app" class="hidden">
     <div class="tabs" role="tablist">
-      <button class="tab active" data-tab="students" role="tab">Students</button>
+      <button class="tab active" data-tab="today" role="tab">Today</button>
+      <button class="tab" data-tab="students" role="tab">Students</button>
       <button class="tab" data-tab="attendance" role="tab">Attendance</button>
       <button class="tab" data-tab="messages" role="tab" id="messagesTabBtn">Messages<span class="dot hidden" id="msgDot" style="display:inline-block;min-width:18px;height:18px;border-radius:999px;background:var(--red);color:#fff;font-size:11px;line-height:18px;text-align:center;padding:0 5px;margin-left:6px"></span></button>
       <button class="tab hidden" data-tab="teachers" role="tab" id="teachersTabBtn">Teachers</button>
@@ -37,8 +44,14 @@
       <button class="tab hidden" data-tab="myprofile" role="tab" id="myProfileTabBtn">My profile</button>
     </div>
 
+    <!-- Today: what needs attention -->
+    <section id="tab-today">
+      <div class="wk-head"><h2 id="tdTitle">Today</h2><div class="wk-sub" id="tdSub"></div></div>
+      <div class="td-grid" id="tdGrid"><p class="hint">Loading&hellip;</p></div>
+    </section>
+
     <!-- Students -->
-    <section id="tab-students">
+    <section id="tab-students" class="hidden">
       <div class="toolbar">
         <input class="input" id="search" type="search" placeholder="Search students">
         <select class="input" id="statusFilter" style="max-width:170px">
@@ -328,6 +341,20 @@
         <button class="btn btn-navy btn-sm" type="button" id="pgAwardBtn">&#9733; Give award</button>
         <button class="btn btn-ghost btn-sm" type="button" id="pgFeedbackBtn">Send feedback</button>
         <button class="btn btn-ghost btn-sm hidden" type="button" id="pgExitBtn">+ Exit Ticket</button>
+        <button class="btn btn-ghost btn-sm" type="button" id="pgCertBtn">&#127891; Issue certificate</button>
+      </div>
+      <div class="ppanel hidden" id="pgCertForm">
+        <h4>Issue a certificate</h4>
+        <p class="hint" style="margin:0 0 10px">A signed EOF certificate (PDF, with the director's signature and stamp). The student is notified and can download it from her portal at any time.</p>
+        <div class="inline-form">
+          <div class="field"><label for="ctKind">For</label><select class="input" id="ctKind"><option value="level">Completing a level</option><option value="passport">Passport to English</option><option value="school">English Ahead units</option></select></div>
+          <div class="field"><label for="ctCourse">Course</label><input class="input" id="ctCourse" maxlength="80"></div>
+          <div class="field"><label for="ctLevel">Level</label><select class="input" id="ctLevel"></select></div>
+          <div class="field"><label for="ctDate">Date</label><input class="input" id="ctDate" type="date"></div>
+        </div>
+        <div class="field"><label for="ctNote">Extra line <span class="hint" style="display:inline">(optional, printed under the course)</span></label><input class="input" id="ctNote" maxlength="140" placeholder="e.g. with distinction · Final exam 82/88"></div>
+        <div class="err" id="ctErr"></div>
+        <div class="modal-actions"><button class="btn btn-ghost btn-sm" type="button" data-pg-cancel>Cancel</button><button class="btn btn-ghost btn-sm" type="button" id="ctPreview">Preview PDF</button><button class="btn btn-primary btn-sm" type="button" id="ctIssue">Issue &amp; notify</button></div>
       </div>
       <div class="ppanel hidden" id="pgAwardForm"></div>
       <div class="ppanel hidden" id="pgFeedbackForm">
@@ -463,11 +490,12 @@ import { downloadStudentCard, warmUp, downloadTeacherProfile, teacherDisplayName
 import { downloadAgreement, defaultRef } from "./eof-agreement.js?v=1";
 import { CITIES } from "./eof-cities.js?v=1";
 import { PROGRAMMES, programmeOf, suggestedProgramme, unitsOf, passportLevelOf, PASSPORT_LEVELS, PASSPORT_LEVEL_LABELS, BADGES, BADGE, STAMPS, POINTS, PRESETS,
-  resultPoints, unitTestBand, rankOf, pointsEvents, completion, loadFeed, postFeed, markRead, feedItemHtml, threads, isDenied, feedCol, mountBell, syncPublicTeacher, itemDate } from "./eof-awards.js?v=4";
+  resultPoints, unitTestBand, rankOf, pointsEvents, completion, loadFeed, postFeed, markRead, feedItemHtml, threads, isDenied, feedCol, mountBell, syncPublicTeacher, itemDate } from "./eof-awards.js?v=5";
 import { mountChat, staffInbox, inboxBellItems } from "./eof-chat.js?v=3";
 import { canDo, finalParts, PROGRESS_CHECK_PARTS, UNIT_TEST_PARTS } from "./eof-curriculum.js?v=1";
 import { avatarFor, avatarUrl, avatarJpeg, openAvatarPicker } from "./eof-avatars.js?v=1";
-import { STATUS, statusLabel, statusBadge, attRowsOf, attCounts, attDate, isMakeupId, newMakeupId, toZone, TEACHER_CITIES, teacherTz, teacherCity, shortDay, packageUsage, packagePill, packagePass, totalLessons } from "./eof-lessons.js?v=10";
+import { downloadCertificate, newCertNo, certTitle, certCourse, LEVEL_NAMES } from "./eof-cert-pdf.js?v=1";
+import { STATUS, statusLabel, statusBadge, attRowsOf, attCounts, attDate, isMakeupId, newMakeupId, toZone, TEACHER_CITIES, teacherTz, teacherCity, shortDay, packageUsage, packagePill, packagePass, totalLessons } from "./eof-lessons.js?v=11";
 const $ = id => document.getElementById(id);
 
 let IS_TEACHER = false;   // set once we know; safe to read even while the page is still loading
@@ -507,6 +535,8 @@ const attDocs = {};          // uid -> {date: {status, lessons}}
 document.querySelectorAll(".tab").forEach(t => t.addEventListener("click", () => {
   document.querySelectorAll(".tab").forEach(x => x.classList.toggle("active", x === t));
   $("tab-students").classList.toggle("hidden", t.dataset.tab !== "students");
+  $("tab-today").classList.toggle("hidden", t.dataset.tab !== "today");
+  if (t.dataset.tab === "today") renderToday();
   $("tab-attendance").classList.toggle("hidden", t.dataset.tab !== "attendance");
   $("tab-week").classList.add("hidden");
   $("tab-month").classList.add("hidden");
@@ -517,7 +547,7 @@ document.querySelectorAll(".tab").forEach(t => t.addEventListener("click", () =>
   if (t.dataset.tab === "tests") loadTests();
   if (t.dataset.tab === "attendance") renderAttendance();
   if (t.dataset.tab === "teachers") loadTeachers();
-  if (t.dataset.tab === "myprofile") { document.querySelectorAll(".tab").forEach(x => x.classList.toggle("active", x.dataset.tab === "students")); $("tab-students").classList.remove("hidden"); openProfile({ uid: me.uid, ...TEACHER }); }
+  if (t.dataset.tab === "myprofile") { document.querySelectorAll(".tab").forEach(x => x.classList.toggle("active", x.dataset.tab === "students")); $("tab-students").classList.remove("hidden"); $("tab-today").classList.add("hidden"); openProfile({ uid: me.uid, ...TEACHER }); }
 }));
 
 // ---------- Students ----------
@@ -1053,6 +1083,7 @@ $("deleteBtn").addEventListener("click", async () => {
   b.disabled = false;
 });
 
+const diaryHtml = d => d && (d.covered || d.words || d.homework) ? `<div class="diary-mini">${d.covered ? `<div>📝 ${esc(d.covered)}</div>` : ""}${d.words ? `<div>🔤 ${esc(d.words)}</div>` : ""}${d.homework ? `<div>🏠 ${esc(d.homework)}</div>` : ""}</div>` : "";
 async function loadHistory(s) {
   $("histBody").innerHTML = `<tr><td class="empty">Loading&hellip;</td></tr>`;
   let a;
@@ -1062,7 +1093,7 @@ async function loadHistory(s) {
   const rows = attRowsOf(a.docs), c = attCounts(rows);
   $("histStats").innerHTML = `<div class="stat present"><b>${c.present}</b><span>Present</span></div><div class="stat absent"><b>${c.absent}</b><span>Absent</span></div>${c.cancelled ? `<div class="stat"><b>${c.cancelled}</b><span>Cancelled</span></div>` : ""}<div class="stat"><b>${c.rate}</b><span>Rate</span></div><div class="stat total"><b>${totalLessons(s, rows, slotsOf(s))}</b><span>Lessons at EOF (all time)</span></div>`;
   { const u = packageUsage(s.package, rows, slotsOf(s)); $("histStats").insertAdjacentHTML("beforebegin", ""); $("histPass").innerHTML = u ? packagePass(u) : ""; }
-  $("histBody").innerHTML = rows.length ? rows.map(r => `<tr><td>${esc(prettyDate(r.date))}</td><td>${esc(DAY_NAMES[dayKey(r.date)])}</td><td>${statusBadge(r, esc)}</td></tr>`).join("")
+  $("histBody").innerHTML = rows.length ? rows.map(r => `<tr><td>${esc(prettyDate(r.date))}</td><td>${esc(DAY_NAMES[dayKey(r.date)])}</td><td>${statusBadge(r, esc)}${diaryHtml(r.diary)}</td></tr>`).join("")
     : `<tr><td class="empty">No lessons marked yet.</td></tr>`;
 }
 
@@ -1302,7 +1333,7 @@ function renderProgress(s) {
   $("pgLevelField").classList.toggle("hidden", prog !== "passport");
   $("pgLevel").innerHTML = Object.keys(PASSPORT_LEVELS).map(k => `<option value="${k}"${k === passportLevelOf(s, p) ? " selected" : ""}>${esc(PASSPORT_LEVEL_LABELS[k])}</option>`).join("");
   $("pgExitBtn").classList.toggle("hidden", !(prog === "school" || prog === "passport"));
-  ["pgProgramme", "pgLevel", "pgAwardBtn", "pgFeedbackBtn", "pgExitBtn"].forEach(id => $(id).disabled = featureOff);
+  ["pgProgramme", "pgLevel", "pgAwardBtn", "pgFeedbackBtn", "pgExitBtn", "pgCertBtn"].forEach(id => $(id).disabled = featureOff);
   renderGrid(s);
   renderFeedList(s);
   const unread = feed.filter(x => x.type === "reply" && x.readByTeacher === false).length;
@@ -1540,6 +1571,55 @@ $("pgExSave").addEventListener("click", async () => {
   $("pgExSave").disabled = false;
 });
 
+
+// Certificates (feed item type "milestone" with a `cert`; PDF built on demand)
+const CERT_LEVELS = ["A1", "A2", "B1", "B2", "C1", "C2"];
+function certFromForm() {
+  return { kind: $("ctKind").value, course: $("ctCourse").value.trim(), level: $("ctLevel").value, date: $("ctDate").value || isoDate(), note: $("ctNote").value.trim() };
+}
+function fillCertCourse() {
+  const s = editing; if (!s) return;
+  const k = $("ctKind").value, p = progressOf(s) || {};
+  if (k === "passport") { const pl = passportLevelOf(s, p); $("ctCourse").value = String(pl).startsWith("BIZ") ? "Passport to Business English" : "Passport to English"; $("ctLevel").value = String(pl).replace(/^(GE|BIZ)-/, ""); }
+  else if (k === "school") { $("ctCourse").value = "English Ahead 1 · Units " + (unitsOf(p).length ? "1–" + unitsOf(p).length : "1–5"); $("ctLevel").value = ""; }
+  else { $("ctCourse").value = /business/i.test(s.course || "") ? "Business English" : "General English"; const lv = String(s.level || "").match(/[ABC][12]/); if (lv) $("ctLevel").value = lv[0]; }
+}
+$("pgCertBtn").addEventListener("click", () => {
+  const s = editing; if (!s) return;
+  $("ctLevel").innerHTML = `<option value="">—</option>` + CERT_LEVELS.map(l => `<option value="${l}">${l} · ${LEVEL_NAMES[l]}</option>`).join("");
+  const c = completion({ s, progress: progressOf(s) || {}, results: resultRows });
+  $("ctKind").value = c.passport.done ? "passport" : c.school.done ? "school" : "level";
+  fillCertCourse(); $("ctDate").value = isoDate(); $("ctNote").value = ""; $("ctErr").textContent = "";
+  ["pgFeedbackForm", "pgExitForm"].forEach(id => $(id).classList.add("hidden"));
+  $("pgCertForm").classList.remove("hidden"); $("pgCertForm").scrollIntoView({ block: "nearest", behavior: "smooth" });
+});
+$("ctKind").addEventListener("change", fillCertCourse);
+$("ctPreview").addEventListener("click", async () => {
+  const s = editing; if (!s) return; const b = $("ctPreview"), label = b.textContent;
+  b.disabled = true; b.textContent = "Preparing…";
+  try { await downloadCertificate(s.name, { ...certFromForm(), no: "PREVIEW" }); } catch (ex) { console.warn(ex); $("ctErr").textContent = "Couldn't create the PDF. Please check the connection and try again."; }
+  b.disabled = false; b.textContent = label;
+});
+$("ctIssue").addEventListener("click", async () => {
+  const s = editing; if (!s) return;
+  const cert = { ...certFromForm(), no: newCertNo(certFromForm().date) };
+  if (!cert.course && !cert.level) { $("ctErr").textContent = "Choose the course or the level."; return; }
+  $("ctIssue").disabled = true;
+  try {
+    const ok = await notify(s, { type: "milestone", title: certTitle(cert), body: `Congratulations, ${s.name.split(" ")[0]}! Your certificate is ready — download it below.`, date: cert.date, cert });
+    if (ok === false) $("ctErr").textContent = SOON;
+    else { $("pgCertForm").classList.add("hidden"); renderProgress(s); toast(`Certificate issued to ${s.name.split(" ")[0]}`); }
+  } catch (ex) { $("ctErr").textContent = failMsg(ex); }
+  $("ctIssue").disabled = false;
+});
+document.addEventListener("click", async e => {
+  const b = e.target.closest("[data-cert-dl]"); if (!b || !editing) return;
+  const it = (feedCache[editing.uid] || []).find(x => x.id === b.dataset.certDl); if (!it?.cert) return;
+  const label = b.textContent; b.disabled = true; b.textContent = "Preparing PDF…";
+  try { await downloadCertificate(editing.name, it.cert); } catch (ex) { console.warn(ex); toast("Couldn't create the PDF. Please try again.", "bad"); }
+  b.disabled = false; b.textContent = label;
+});
+
 // Give award (from the record or the ★ in the attendance list)
 $("pgAwardBtn").addEventListener("click", () => editing && openAwardPop(editing));
 function closePop() { document.getElementById("awardPop")?.remove(); }
@@ -1607,6 +1687,83 @@ function startBell() {
   });
 }
 const showTab = name => document.querySelector(`.tab[data-tab="${name}"]`)?.click();
+
+
+// ---------- Today: lessons, unmarked lessons, messages, new placement tests, lesson packages ----------
+let todayTests = null, todayInbox = null, todayToken = 0;
+const minsOf = t => { const [h, m] = String(t || "").split(":").map(Number); return isNaN(h) ? null : h * 60 + (m || 0); };
+const nowMinIn = tz => { const p = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: tz, hourCycle: "h23", hour: "2-digit", minute: "2-digit" }).formatToParts(new Date()).map(x => [x.type, x.value])); return +p.hour * 60 + +p.minute; };
+function tdLessonRow(r, date, showDate) {
+  const a = attDocs[r.s.uid]?.[r.id] || null, st = a?.status || null;
+  const badge = st ? statusBadge({ ...a, status: st }, esc) : `<span class="badge none">Not marked</span>`;
+  return `<button type="button" class="td-row" data-td-day="${esc(date)}">
+    <span class="td-time">${esc(r.show || "—")}</span>
+    <span class="td-main"><b>${esc(r.s.name)}</b><small>${esc([showDate ? shortDay(date) : "", ADMIN ? (r.s.teacher || "no teacher") : "", r.makeup ? "make-up" : "", (a?.lessons || r.x?.lessons) == 2 ? "double" : ""].filter(Boolean).join(" · "))}</small></span>
+    <span class="td-st">${badge}</span></button>`;
+}
+const tdCard = (icon, title, count, body, extra = "") => `<div class="td-card${extra}"><div class="td-head"><span class="td-ic">${icon}</span><h3>${title}</h3>${count != null ? `<span class="td-n${count ? "" : " zero"}">${count}</span>` : ""}</div>${body}</div>`;
+async function renderToday() {
+  if (!$("tdGrid")) return;
+  const token = ++todayToken, date = isoDate(), active = students.filter(s => (s.status || "active") === "active");
+  $("tdTitle").textContent = `${DAY_NAMES[dayKey(date)]}, ${prettyDate(date)}`;
+  $("tdSub").textContent = `Times in ${cityOfTz(SHOW_TZ)}` + (TEACHER ? " · your students" : "");
+  // Lessons today
+  const today = lessonsOn(date, active);
+  const nowMin = nowMinIn(SHOW_TZ);
+  // Lessons in the last 7 days (and today's that ended over an hour ago) with no mark
+  const unmarked = [];
+  for (let k = 7; k >= 0; k--) {
+    const d = addDays(date, -k);
+    lessonsOn(d, active).forEach(r => {
+      if (attDocs[r.s.uid]?.[r.id]?.status) return;
+      if (k === 0) { const m = minsOf(r.show); if (m == null || m + 60 > nowMin) return; }
+      unmarked.push({ r, d });
+    });
+  }
+  const pk = ADMIN ? active.map(s => ({ s, u: s.package ? pkgOf(s) : null })).filter(x => x.u && (x.u.state !== "progress" || x.u.left <= 2))
+    .sort((a, b) => ({ over: 0, done: 1, progress: 2 }[a.u.state] - { over: 0, done: 1, progress: 2 }[b.u.state]) || String(a.s.name).localeCompare(String(b.s.name))) : [];
+  const paint = () => {
+    if (token !== todayToken) return;
+    const unread = (todayInbox || []).filter(x => x.unreadStaff);
+    const weekAgo = addDays(date, -7), tests = (todayTests || []).filter(t => String(t.date) >= weekAgo);
+    const cards = [
+      tdCard("📅", "Today's lessons", today.length, today.length ? `<div class="td-list">${today.map(r => tdLessonRow(r, date)).join("")}</div>` : `<p class="hint">No lessons today.</p>`),
+      tdCard("⚠️", "Not marked yet", unmarked.length, unmarked.length ? `<p class="hint" style="margin:0 0 8px">Lessons from the last 7 days with no Present / Absent / Cancelled mark. Click one to mark it.</p><div class="td-list">${unmarked.slice(-12).reverse().map(x => tdLessonRow(x.r, x.d, true)).join("")}</div>` : `<p class="hint">Every lesson is marked. 👍</p>`, unmarked.length ? " warn" : ""),
+      tdCard("✉️", ADMIN ? "Unread messages to the school" : "Unread messages", todayInbox ? unread.length : null, !todayInbox ? `<p class="hint">Loading&hellip;</p>` : unread.length ? `<div class="td-list">${unread.slice(0, 8).map(x => `<button type="button" class="td-row" data-td-chat="${esc(x.sid)}"><span class="td-time">${esc(whenShort(x.lastAt))}</span><span class="td-main"><b>${esc(x.studentName || "Student")}</b><small>${esc(String(x.lastText || "").slice(0, 70))}</small></span></button>`).join("")}</div>` : `<p class="hint">No unread messages.</p>`),
+      ...(ADMIN ? [
+        tdCard("📝", "Placement tests — last 7 days", todayTests ? tests.length : null, !todayTests ? `<p class="hint">Loading&hellip;</p>` : tests.length ? `<div class="td-list">${tests.slice(0, 8).map(t => `<button type="button" class="td-row" data-td-tests><span class="td-time">${esc(shortDay(t.date))}</span><span class="td-main"><b>${esc(t.name)}</b><small>${esc([t.label, t.contact].filter(Boolean).join(" · "))}</small></span><span class="td-st"><span class="level-pill">${esc(t.level || "—")}</span></span></button>`).join("")}</div>` : `<p class="hint">No new placement tests this week.</p>`),
+        tdCard("🎟️", "Lesson packages to renew", pk.length, pk.length ? `<div class="td-list">${pk.map(x => `<button type="button" class="td-row" data-td-student="${esc(x.s.uid)}"><span class="td-main"><b>${esc(x.s.name)}</b><small>${x.u.state === "over" ? `${x.u.over} lesson${x.u.over === 1 ? "" : "s"} over the package` : x.u.state === "done" ? "Every lesson used" : `${x.u.left} lesson${x.u.left === 1 ? "" : "s"} left`}</small></span><span class="td-st">${packagePill(x.u)}</span></button>`).join("")}</div>` : `<p class="hint">No packages finished or nearly finished.</p>`)
+      ] : [])
+    ];
+    $("tdGrid").innerHTML = cards.join("");
+  };
+  paint();
+  // Slower data, fetched once per visit
+  staffInbox({ admin: ADMIN, teacherName: TEACHER?.name }).then(r => { todayInbox = r; paint(); }).catch(() => { todayInbox = []; paint(); });
+  if (ADMIN) getDocs(collection(db, "placementTests")).then(q => {
+    todayTests = q.docs.map(d => { const x = d.data(), r = x.r || {}; return { id: d.id, date: x.date || String(r.issuedOn || "").slice(0, 10), name: r.name || "Student", level: r.level || "", label: r.testLabel || "", contact: r.contact || "" }; })
+      .sort((a, b) => String(b.date).localeCompare(String(a.date)));
+    paint();
+  }).catch(() => { todayTests = []; paint(); });
+}
+$("tdGrid").addEventListener("click", e => {
+  const day = e.target.closest("[data-td-day]");
+  if (day) { $("attDate").value = day.dataset.tdDay; showTab("attendance"); return; }
+  const ch = e.target.closest("[data-td-chat]");
+  if (ch) { showTab("messages"); setTimeout(() => openStaffChat(ch.dataset.tdChat, ADMIN ? "school" : "teacher"), 300); return; }
+  if (e.target.closest("[data-td-tests]")) { showTab("tests"); return; }
+  const st = e.target.closest("[data-td-student]");
+  if (st) { const s = students.find(x => x.uid === st.dataset.tdStudent); if (s) openModal(s); }
+});
+
+// ---------- One-time data fixes (run quietly when the admin opens the page) ----------
+// 1 Dec 2026 — owner: Ms. Eda Yavuz lives in Bishkek (her profile was guessed as İstanbul from her phone code).
+if (ADMIN) (async () => {
+  try {
+    const q = await getDocs(query(collection(db, "teachers"), where("name", "==", "Eda Yavuz")));
+    for (const d of q.docs) if (d.data().tz !== "Asia/Bishkek" || d.data().city !== "Bishkek") await updateDoc(d.ref, { city: "Bishkek", tz: "Asia/Bishkek" });
+  } catch (e) { console.warn("data fix", e); }
+})();
 
 // ---------- Messages (chat with students) ----------
 let inboxItems = [], bellInbox = [], staffChat = null, chatKey = null, inboxToken = 0;
@@ -2095,6 +2252,7 @@ async function renderAttendance() {
         <button class="att-btn a ${st === "absent" ? "on" : ""}" data-mark="absent" type="button">Absent</button>
         <button class="att-btn c ${st === "cancelled" ? "on" : ""}" data-mark="cancelled" type="button">Cancelled</button>
         ${r.x ? `<button class="resch-btn" data-resch type="button" title="${r.makeup ? "Change or remove this make-up lesson" : "Reschedule this lesson to another day"}" aria-label="Reschedule ${esc(s.name)}'s lesson">↻<span class="hide-sm"> ${r.makeup ? "Change" : "Reschedule"}</span></button>` : ""}
+        <button class="star-btn diary-btn${r.att?.diary ? " has" : ""}" data-diary type="button" title="Lesson diary: what you covered, new words, homework" aria-label="Lesson diary for ${esc(s.name)}">&#128221;</button>
         <button class="star-btn" data-star type="button" title="Give ${first} a badge" aria-label="Give ${esc(s.name)} a badge">&#9733;</button>
       </div>`;
     return `<tr data-i="${i}" class="${st === "rescheduled" ? "row-moved" : st === "cancelled" ? "row-cancelled" : ""}">
@@ -2122,6 +2280,7 @@ $("attBody").addEventListener("click", async e => {
   const r = attRowsNow[+tr.dataset.i]; if (!r) return;
   const uid = r.s.uid, ref = doc(db, "students", uid, "attendance", r.id);
   if (e.target.closest("[data-star]")) { openAwardPop(r.s); return; }
+  if (e.target.closest("[data-diary]")) { const st = tr.querySelector(".att-btn.on")?.dataset.mark; if (st !== "present") { toast("Mark the lesson Present first, then add the diary.", "bad"); return; } openDiary(r, tr); return; }
   if (e.target.closest("[data-resch]")) { openReschedule(r); return; }
   if (e.target.closest("[data-undo]")) { undoReschedule(r); return; }
   const lb = e.target.closest("[data-len]");
@@ -2142,7 +2301,8 @@ $("attBody").addEventListener("click", async e => {
   try {
     const mark = { status: next, lessons: rowLen(tr), markedAt: serverTimestamp(), markedBy: me.email };
     if (r.makeup) await setDoc(ref, mark, { merge: true });            // a make-up lesson stays on the timetable when its mark is cleared
-    else if (next) await setDoc(ref, mark);
+    else if (next) await setDoc(ref, mark, { merge: true });         // merge: keeps the lesson diary
+    else if (r.att?.diary) await setDoc(ref, { status: null }, { merge: true });
     else await deleteDoc(ref);
     if (r.makeup || next) cacheAtt(uid, r.id, { status: next, lessons: rowLen(tr) }); else cacheAtt(uid, r.id, null);
     r.att = { ...(r.att || {}), status: next };
@@ -2155,6 +2315,40 @@ $("attBody").addEventListener("click", async e => {
     toast(friendlyError(ex), "bad");
   }
 });
+
+
+// ----- Lesson diary: what was covered, new words, homework (saved on the attendance record; the student sees it) -----
+function openDiary(r, tr) {
+  closePop();
+  const d = r.att?.diary || {}, first = esc(r.s.name.split(" ")[0]);
+  const el = document.createElement("div");
+  el.className = "pop"; el.id = "awardPop";
+  el.innerHTML = `<div class="pop-card" role="dialog" aria-modal="true" aria-labelledby="dyTitle">
+    <h3 id="dyTitle">Lesson diary</h3><p class="hint" style="margin:0 0 12px"><b>${esc(r.s.name)}</b> · ${esc(prettyDate(r.sdate))}. ${first} sees this in her portal.</p>
+    <div class="field"><label for="dyCovered">What we covered</label><textarea class="input" id="dyCovered" rows="3" maxlength="600" placeholder="e.g. Past simple vs present perfect; talked about her trip to Antalya.">${esc(d.covered || "")}</textarea></div>
+    <div class="field"><label for="dyWords">New words &amp; phrases <span class="hint" style="display:inline">(optional)</span></label><input class="input" id="dyWords" maxlength="300" placeholder="e.g. itinerary, to get lost, breathtaking" value="${esc(d.words || "")}"></div>
+    <div class="field"><label for="dyHw">Homework <span class="hint" style="display:inline">(optional)</span></label><textarea class="input" id="dyHw" rows="2" maxlength="600" placeholder="e.g. Write 8 sentences about your weekend using the past simple.">${esc(d.homework || "")}</textarea></div>
+    <div class="err" id="dyErr"></div>
+    <div class="modal-actions">${r.att?.diary ? `<button class="btn btn-ghost btn-sm" type="button" id="dyDel" style="color:var(--red-dark)">Delete</button>` : ""}<span style="flex:1"></span><button class="btn btn-ghost btn-sm" type="button" data-close-pop>Cancel</button><button class="btn btn-primary btn-sm" type="button" id="dySave">Save diary</button></div>
+  </div>`;
+  document.body.appendChild(el);
+  el.addEventListener("click", e => { if (e.target === el || e.target.closest("[data-close-pop]")) closePop(); });
+  setTimeout(() => $("dyCovered").focus(), 30);
+  const ref = doc(db, "students", r.s.uid, "attendance", r.id);
+  const done = diary => { r.att = { ...(r.att || {}), diary }; cacheAtt(r.s.uid, r.id, { diary }); tr.querySelector("[data-diary]")?.classList.toggle("has", !!diary); closePop(); };
+  $("dySave").addEventListener("click", async () => {
+    const diary = { covered: $("dyCovered").value.trim(), words: $("dyWords").value.trim(), homework: $("dyHw").value.trim() };
+    if (!diary.covered && !diary.words && !diary.homework) { $("dyErr").textContent = "Write at least one line."; return; }
+    Object.assign(diary, { by: me.email, byName: author().name, at: serverTimestamp() });
+    $("dySave").disabled = true;
+    try { await setDoc(ref, { diary }, { merge: true }); done(diary); toast(`Diary saved for ${r.s.name.split(" ")[0]}`); }
+    catch (ex) { $("dyErr").textContent = friendlyError(ex); $("dySave").disabled = false; }
+  });
+  $("dyDel")?.addEventListener("click", async () => {
+    try { await setDoc(ref, { diary: null }, { merge: true }); done(null); toast("Diary deleted"); }
+    catch (ex) { $("dyErr").textContent = friendlyError(ex); }
+  });
+}
 
 // ----- Reschedule: move a lesson to another day/time (a make-up lesson) -----
 async function undoReschedule(r) {
@@ -2442,7 +2636,7 @@ $("wkGrid").addEventListener("click", e => {
   $("tab-week").classList.add("hidden"); $("tab-attendance").classList.remove("hidden"); renderAttendance();
 });
 
-loadStudents().then(() => { startBell(); return ADMIN && loadTeachers(); }).catch(e => { $("studentBody").innerHTML = `<tr><td colspan="9" class="empty">${esc(friendlyError(e))}</td></tr>`; });
+loadStudents().then(() => { startBell(); renderToday(); return ADMIN && loadTeachers(); }).catch(e => { $("studentBody").innerHTML = `<tr><td colspan="9" class="empty">${esc(friendlyError(e))}</td></tr>`; });
 </script>
 </body>
 </html>

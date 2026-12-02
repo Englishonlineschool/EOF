@@ -5,12 +5,19 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>My Account | English Online Forum</title>
 <meta name="robots" content="noindex">
+<link rel="manifest" href="manifest-student.webmanifest">
+<meta name="theme-color" content="#16264D">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="EOF Portal">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="eof-portal.css?v=30">
+<link rel="stylesheet" href="eof-portal.css?v=31">
+<script type="module" src="eof-portal-i18n.js?v=1"></script>
 </head>
 <body>
 <header class="portal-top">
@@ -57,6 +64,11 @@
       <div id="progressBody"><p class="hint">Loading&hellip;</p></div>
     </section>
 
+    <section class="card hidden" id="certCard">
+      <h2>My certificates</h2>
+      <div class="cert-list" id="certBody"></div>
+    </section>
+
     <section class="card" id="pointsCard">
       <h2>My points &amp; badges</h2>
       <div id="pointsBody"><p class="hint">Loading&hellip;</p></div>
@@ -70,6 +82,11 @@
     <section class="card" id="timetableCard">
       <h2>My timetable</h2>
       <div id="ttBody"></div>
+    </section>
+
+    <section class="card hidden" id="diaryCard">
+      <div class="sec-head"><h2 style="margin:0">My lesson diary</h2><span class="hint" style="margin:0">What you covered in each lesson, new words and homework.</span></div>
+      <div class="diary-list" id="diaryBody"></div>
     </section>
 
     <section class="card" id="teacherCard">
@@ -137,13 +154,14 @@ import { auth, db, currentUser, isAdmin, signOut, sendPasswordResetEmail, getDoc
 import { downloadStudentCard, warmUp } from "./eof-card-pdf.js?v=12";
 import { downloadAgreement, AGREEMENT_LANGS } from "./eof-agreement.js?v=1";
 import { PROGRAMMES, programmeOf, unitsOf, passportLevelOf, PASSPORT_LEVELS, PASSPORT_LEVEL_LABELS, BADGES, BADGE, STAMPS, rankOf, pointsEvents, completion,
-  feedCol, byNewest, loadFeed, postReply, markRead, feedItemHtml, threads, isDenied, mountBell, findPublicTeacher, titled, weekSlots, unitTestBand, resultPoints } from "./eof-awards.js?v=4";
+  feedCol, byNewest, loadFeed, postReply, markRead, feedItemHtml, threads, isDenied, mountBell, findPublicTeacher, titled, weekSlots, unitTestBand, resultPoints } from "./eof-awards.js?v=5";
 import { canDo } from "./eof-curriculum.js?v=1";
-import { attRowsOf, attCounts, statusBadge, shortDay, packageUsage, packagePass } from "./eof-lessons.js?v=10";
-import { nowIn } from "./eof-awards.js?v=4";
+import { attRowsOf, attCounts, statusBadge, shortDay, packageUsage, packagePass } from "./eof-lessons.js?v=11";
+import { nowIn } from "./eof-awards.js?v=5";
 import { avatarFor, avatarUrl, avatarJpeg, openAvatarPicker } from "./eof-avatars.js?v=1";
+import { downloadCertificate, certCourse } from "./eof-cert-pdf.js?v=1";
 import { mountChat, studentInbox, inboxBellItems } from "./eof-chat.js?v=3";
-import { askAlerts, alertsState } from "./eof-awards.js?v=4";
+import { askAlerts, alertsState } from "./eof-awards.js?v=5";
 let teacherLabel = "", teacherPhoto = null, chatUI = null, chatTid = null, inboxRows = [];
 let me = null, sid = null, attRows = [], results = [], progress = null, feed = [], progressOff = false, feedOff = false, bell = null;
 document.getElementById("yr").textContent = new Date().getFullYear();
@@ -232,6 +250,7 @@ else {
         ? shown.map(r => `<tr><td>${esc(prettyDate(r.date))}</td><td>${esc(DAY_NAMES[dayKey(r.date)])}</td><td>${statusBadge(r, esc)}</td></tr>`).join("")
         : `<tr><td colspan="3" class="empty">No lessons recorded yet.</td></tr>`;
       renderTimetable();
+      renderDiary();
       // The feed (badges, stamps, results, comments) is kept live with one listener — only changes cost reads.
       let feedFirst, feedSig = "";
       const feedReady = new Promise(r => feedFirst = r);
@@ -263,7 +282,40 @@ else {
   }
 }
 
-function renderAll() { renderProgress(); renderPoints(); renderFeed(); }
+function renderAll() { renderProgress(); renderPoints(); renderFeed(); renderCerts(); }
+
+// ---------- My certificates ----------
+function renderCerts() {
+  const list = feed.filter(x => x.cert);
+  $("certCard").classList.toggle("hidden", !list.length);
+  $("certBody").innerHTML = list.map(x => `<div class="cert-item"><span class="ci-ic">🎓</span><div class="ci-main"><b>${esc(certCourse(x.cert) || x.title || "Certificate")}</b><small>${esc(prettyDate(x.cert.date))} · No. ${esc(x.cert.no || "")}</small></div><button type="button" class="btn btn-primary btn-sm" data-cert-dl="${esc(x.id)}">Download PDF</button></div>`).join("");
+}
+document.addEventListener("click", async e => {
+  const b = e.target.closest("[data-cert-dl]"); if (!b) return;
+  const it = feed.find(x => x.id === b.dataset.certDl); if (!it?.cert) return;
+  const label = b.textContent; b.disabled = true; b.textContent = "Preparing your PDF…";
+  try { await downloadCertificate(me?.name, it.cert); toast("Your certificate has been downloaded."); }
+  catch (ex) { console.warn(ex); toast("Couldn't create the PDF. Please check your connection and try again.", "bad"); }
+  b.disabled = false; b.textContent = label;
+});
+
+// ---------- My lesson diary ----------
+var diaryAll = false;
+function diaryRows() { return attRows.filter(r => r.diary && (r.diary.covered || r.diary.words || r.diary.homework)); }
+function renderDiary() {
+  const rows = diaryRows();
+  $("diaryCard").classList.toggle("hidden", !rows.length);
+  if (!rows.length) return;
+  const shown = diaryAll ? rows : rows.slice(0, 5);
+  $("diaryBody").innerHTML = shown.map(r => `<div class="diary-item"><div class="dy-date">${esc(DAY_NAMES[dayKey(r.date)])}, ${esc(prettyDate(r.date))}</div>
+    ${r.diary.covered ? `<div class="dy-row"><span>📝</span><span data-no-i18n>${esc(r.diary.covered)}</span></div>` : ""}
+    ${r.diary.words ? `<div class="dy-row"><span>🔤</span><span><b>New words:</b> <span data-no-i18n>${esc(r.diary.words)}</span></span></div>` : ""}
+    ${r.diary.homework ? `<div class="dy-row"><span>🏠</span><span><b>Homework:</b> <span data-no-i18n>${esc(r.diary.homework)}</span></span></div>` : ""}</div>`).join("") +
+    (rows.length > 5 ? `<button type="button" class="linkbtn" id="diaryMore">${diaryAll ? "Show fewer" : `Show all ${rows.length} lessons`}</button>` : "");
+}
+document.addEventListener("click", e => { if (e.target.id === "diaryMore") { diaryAll = !diaryAll; renderDiary(); } });
+// The latest homework, shown with the next lesson
+function latestHomework() { const r = diaryRows().find(x => x.diary.homework); return r && r.date >= addDaysIso(nowIn(me.tz).iso, -14) ? r : null; }
 
 // ---------- Points & badges ----------
 function events() { return pointsEvents({ s: me, progress, feed, results, attendance: Object.fromEntries(attRows.map(r => [r.id, r])) }); }
@@ -314,7 +366,7 @@ function renderProgress() {
         ${x.n !== "SS" ? `<div class="row"><span>Freedom Phrase</span><b style="text-align:right">${e.phrase ? esc(e.phrase) : "—"}</b></div>` : ""}</div>`;
     }).join("")}</div>
     <p class="hint" style="margin-top:12px">Mid-Course Test: <b>${mid ? esc(mid.overall) + "/" + (mid.max || L.mid) : "—"}</b> · Final Exam: <b>${fin ? esc(fin.overall) + "/" + (fin.max || L.final) : "—"}</b> · ${c.passport.stampsOk} of 12 Stops stamped</p>
-    ${c.passport.done ? `<div class="cert">🎓 Your Passport is complete — certificate unlocked! Ask your teacher for your certificate.</div>` : ""}`;
+    ${c.passport.done ? `<div class="cert">🎓 Your Passport is complete — certificate unlocked! Your teacher will issue it, and it will appear under My certificates.</div>` : ""}`;
     return;
   }
   // Speaking (1:1) and Full course: badge shelf is in the next card; here the feedback history
@@ -381,6 +433,7 @@ function renderTimetable() {
   const when = d => d === todayIso ? "Today" : d === addDaysIso(todayIso, 1) ? "Tomorrow" : shortDay(d);
   const changes = up.filter(l => l.makeup || l.status === "cancelled" || l.status === "rescheduled").slice(0, 6);
   $("ttBody").innerHTML = (nx ? `<div class="next-lesson"><span style="font-size:24px">⏰</span><div>Next lesson: <b>${esc(when(nx.date))}${nx.time ? " " + esc(nx.time) : ""}</b>${nx.lessons == 2 ? " · double lesson" : ""}${nx.makeup ? " · make-up lesson" : ""}${place ? `<div class="hint" style="margin:0">${esc(place)} time</div>` : ""}</div></div>` : "") +
+    ((hw => hw ? `<div class="hw-box">🏠 <b>Homework</b> <span class="hint" style="display:inline;margin:0">(from ${esc(shortDay(hw.date))})</span><div style="margin-top:4px" data-no-i18n>${esc(hw.diary.homework)}</div></div>` : "")(latestHomework())) +
     (changes.length ? `<div class="tt-changes"><b>Changes to your timetable</b><ul>${changes.map(l => `<li>${l.makeup
         ? `<span class="badge moved">Extra lesson</span> <b>${esc(when(l.date))}, ${esc(l.time)}</b>${l.lessons == 2 ? " (double)" : ""}${l.fromDate ? ` — make-up for ${esc(shortDay(l.fromDate))}` : ""}${l.note ? `<div class="hint" style="margin:0">${esc(l.note)}</div>` : ""}`
         : l.status === "cancelled" ? `<span class="badge cancelled">Cancelled</span> ${esc(when(l.date))}${l.time ? ", " + esc(l.time) : ""}`

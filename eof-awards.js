@@ -142,7 +142,8 @@ export async function postFeed(s, item, author) {
     badge: item.badge || null, unit: item.unit || null, stop: item.stop || null, ref: item.ref || null, replyTo: item.replyTo || null,
     date: item.date || isoDate(), teacher: s.teacher || "", sid: s.uid, studentName: s.name || "",
     by: author.email || "", byName: author.name || "", byRole: author.role || "teacher",
-    at: serverTimestamp(), readByStudent: false, readByTeacher: true
+    at: serverTimestamp(), readByStudent: false, readByTeacher: true,
+    ...(item.cert ? { cert: item.cert } : {})
   };
   await setDoc(ref, data);
   return { id: ref.id, ...data, at: { toMillis: () => Date.now() } };
@@ -164,7 +165,8 @@ export async function markRead(sid, items, field) {
 }
 
 export const typeLabel = it => ({ stamp: "Stamp", award: "Badge", result: "Result", comment: "Feedback", reply: "Reply", milestone: "Milestone", chat: "Chat" }[it.type] || "Update");
-const typeIcon = it => it.type === "award" ? (BADGE[it.badge]?.icon || "🏅") : ({ stamp: "🛂", result: "📝", comment: "💬", reply: "↩️", milestone: "🏆", chat: "✉️" }[it.type] || "🔔");
+export const typeLabelOf = it => it.cert ? "Certificate" : typeLabel(it);
+const typeIcon = it => it.cert ? "🎓" : it.type === "award" ? (BADGE[it.badge]?.icon || "🏅") : ({ stamp: "🛂", result: "📝", comment: "💬", reply: "↩️", milestone: "🏆", chat: "✉️" }[it.type] || "🔔");
 export function when(it) {
   const ms = atMs(it), d = Date.now() - ms;
   if (d < 60e3) return "just now";
@@ -181,9 +183,10 @@ export function feedItemHtml(it, opts = {}) {
   return `<div class="fd-item fd-${esc(it.type)}${unread ? " unread" : ""}" data-fid="${esc(it.id)}">
     <div class="fd-icon" aria-hidden="true">${typeIcon(it)}</div>
     <div class="fd-main">
-      <div class="fd-top"><b>${esc(it.title || typeLabel(it))}</b>${pts}</div>
+      <div class="fd-top"><b>${esc(it.title || typeLabelOf(it))}</b>${pts}</div>
       ${it.body ? `<p class="fd-body">${esc(it.body)}</p>` : ""}
-      <div class="fd-meta">${esc(typeLabel(it))} · ${who} · ${esc(when(it))}${opts.staff && opts.showStudent && it.studentName ? ` · <b>${esc(it.studentName)}</b>` : ""}</div>
+      <div class="fd-meta">${esc(typeLabelOf(it))} · ${who} · ${esc(when(it))}${opts.staff && opts.showStudent && it.studentName ? ` · <b>${esc(it.studentName)}</b>` : ""}</div>
+      ${it.cert ? `<button type="button" class="btn btn-primary btn-sm fd-cert" data-cert-dl="${esc(it.id)}">🎓 Download certificate (PDF)</button>` : ""}
       ${replies ? `<div class="fd-replies">${replies}</div>` : ""}
       ${opts.canReply && it.type !== "reply" ? `<button type="button" class="linkbtn fd-reply-btn" data-reply="${esc(it.id)}">Reply</button>` : ""}
       ${opts.staffReply && it.type === "reply" ? `<button type="button" class="linkbtn fd-reply-btn" data-answer="${esc(it.id)}">Answer</button>` : ""}
