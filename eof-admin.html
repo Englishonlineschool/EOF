@@ -488,12 +488,12 @@
 import { auth, db, currentUser, isAdmin, signOut, sendPasswordResetEmail, doc, getDoc, getDocs, setDoc, updateDoc,
   deleteDoc, collection, serverTimestamp, createStudentLogin, nextStudentNumber, esc, isoDate, prettyDate, dayKey,
   DAYS, DAY_NAMES, schedule, toast, friendlyError, RESULT_TYPES, SKILLS, fmtScore, pctOf, resultTitle, resultSummary,
-  levelHistory, monthYear, query, where } from "./eof-portal.js?v=7";
+  levelHistory, monthYear, query, where, isRemovedTeacher } from "./eof-portal.js?v=8";
 import { downloadStudentCard, warmUp, downloadTeacherProfile, teacherDisplayName } from "./eof-card-pdf.js?v=12";
 import { downloadAgreement, defaultRef } from "./eof-agreement.js?v=1";
 import { CITIES } from "./eof-cities.js?v=1";
 import { PROGRAMMES, programmeOf, suggestedProgramme, unitsOf, passportLevelOf, PASSPORT_LEVELS, PASSPORT_LEVEL_LABELS, BADGES, BADGE, STAMPS, POINTS, PRESETS,
-  resultPoints, unitTestBand, rankOf, pointsEvents, completion, loadFeed, postFeed, markRead, feedItemHtml, threads, isDenied, feedCol, mountBell, syncPublicTeacher, itemDate } from "./eof-awards.js?v=5";
+  resultPoints, unitTestBand, rankOf, pointsEvents, completion, loadFeed, postFeed, markRead, feedItemHtml, threads, isDenied, feedCol, mountBell, syncPublicTeacher, itemDate } from "./eof-awards.js?v=6";
 import { mountChat, staffInbox, inboxBellItems } from "./eof-chat.js?v=4";
 import { canDo, finalParts, PROGRESS_CHECK_PARTS, UNIT_TEST_PARTS } from "./eof-curriculum.js?v=1";
 import { avatarFor, avatarUrl, avatarJpeg, openAvatarPicker } from "./eof-avatars.js?v=1";
@@ -559,6 +559,8 @@ async function loadStudents() {
   const snap = await getDocs(TEACHER ? query(collection(db, "students"), where("teacher", "==", TEACHER.name)) : collection(db, "students"));
   students = snap.docs.map(d => ({ uid: d.id, ...d.data() }))
     .sort((a, b) => String(a.studentNumber).localeCompare(String(b.studentNumber)));
+  // A teacher who has left is cleared from her students' records (shown as "no teacher" until reassigned)
+  students.filter(s => isRemovedTeacher(s.teacher)).forEach(s => { s.teacher = ""; if (ADMIN) updateDoc(doc(db, "students", s.uid), { teacher: "", updatedAt: serverTimestamp() }).catch(() => {}); });
   renderStudents();
   // Attendance totals (loaded after the table is shown)
   await Promise.all(students.map(async s => {
@@ -1986,6 +1988,9 @@ async function loadTeachers() {
   if (!ADMIN) return;
   const snap = await getDocs(collection(db, "teachers"));
   teachers = snap.docs.map(d => ({ uid: d.id, ...d.data() })).sort((a, b) => String(a.name).localeCompare(String(b.name)));
+  // A teacher who has left: her staff account and the teacher card students see are deleted, and she is never listed
+  teachers.filter(t => isRemovedTeacher(t.name)).forEach(t => { deleteDoc(doc(db, "teachers", t.uid)).catch(() => {}); deleteDoc(doc(db, "publicTeachers", t.uid)).catch(() => {}); });
+  teachers = teachers.filter(t => !isRemovedTeacher(t.name));
   teachers.filter(t => t.name && t.active !== false).forEach(t => syncPublicTeacher(t.uid, t));   // teacher cards students can see (no phone, email, DOB or CV)
   const names = new Set(["Mashel Auma", ...teachers.map(t => t.name), "Eda Yavuz", "Amina Ulanova"]);
   $("teachers").innerHTML = [...names].map(n => `<option>${esc(n)}</option>`).join("");

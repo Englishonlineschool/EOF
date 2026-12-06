@@ -3,7 +3,7 @@
 // Files (photos, documents): students/{sid}/files/{id} + /chunks/{n} — stored inside Firestore in pieces,
 //   because Firebase Storage needs the paid plan.
 // Inbox (one small doc per conversation, so the staff bell needs a single query): inbox/{sid}_{tid}
-import { db, doc, getDoc, getDocs, setDoc, updateDoc, collection, query, where, onSnapshot, serverTimestamp, esc } from "./eof-portal.js?v=7";
+import { db, doc, getDoc, getDocs, setDoc, updateDoc, collection, query, where, onSnapshot, serverTimestamp, esc } from "./eof-portal.js?v=8";
 
 export const THREAD_IDS = ["teacher", "school"];
 export const MAX_FILE = 5 * 1024 * 1024;          // 5 MB per file (photos are made smaller first)

@@ -155,19 +155,19 @@
 <script type="module">
 import { auth, db, currentUser, isAdmin, signOut, sendPasswordResetEmail, getDocs, collection, query, where, limit, updateDoc, serverTimestamp,
   esc, prettyDate, dayKey, DAY_NAMES, DAYS, schedule, toast, friendlyError, SKILLS, fmtScore, pctOf, resultTitle,
-  levelHistory, monthYear, doc, getDoc, isoDate, onSnapshot } from "./eof-portal.js?v=7";
+  levelHistory, monthYear, doc, getDoc, isoDate, onSnapshot, isRemovedTeacher } from "./eof-portal.js?v=8";
 import { downloadStudentCard, warmUp } from "./eof-card-pdf.js?v=12";
 import { downloadAgreement, AGREEMENT_LANGS } from "./eof-agreement.js?v=1";
 import { PROGRAMMES, programmeOf, unitsOf, passportLevelOf, PASSPORT_LEVELS, PASSPORT_LEVEL_LABELS, BADGES, BADGE, STAMPS, rankOf, pointsEvents, completion,
-  feedCol, byNewest, loadFeed, postReply, markRead, feedItemHtml, threads, isDenied, mountBell, findPublicTeacher, titled, weekSlots, unitTestBand, resultPoints } from "./eof-awards.js?v=5";
+  feedCol, byNewest, loadFeed, postReply, markRead, feedItemHtml, threads, isDenied, mountBell, findPublicTeacher, titled, weekSlots, unitTestBand, resultPoints } from "./eof-awards.js?v=6";
 import { canDo } from "./eof-curriculum.js?v=1";
 import { attRowsOf, attCounts, statusBadge, shortDay, packageUsage, packagePass } from "./eof-lessons.js?v=11";
-import { nowIn } from "./eof-awards.js?v=5";
+import { nowIn } from "./eof-awards.js?v=6";
 import { avatarFor, avatarUrl, avatarJpeg, openAvatarPicker } from "./eof-avatars.js?v=1";
 import { downloadCertificate, certCourse } from "./eof-cert-pdf.js?v=1";
 import { mountStudentHomework } from "./eof-homework.js?v=1";
 import { mountChat, studentInbox, inboxBellItems } from "./eof-chat.js?v=4";
-import { askAlerts, alertsState } from "./eof-awards.js?v=5";
+import { askAlerts, alertsState } from "./eof-awards.js?v=6";
 let teacherLabel = "", teacherPhoto = null, chatUI = null, chatTid = null, inboxRows = [];
 let me = null, sid = null, attRows = [], results = [], progress = null, feed = [], progressOff = false, feedOff = false, bell = null;
 document.getElementById("yr").textContent = new Date().getFullYear();
@@ -191,6 +191,7 @@ else {
       const snap = found.docs[0];
       const s = snap.data();
       sid = snap.id; s.uid = snap.id;
+      if (isRemovedTeacher(s.teacher)) s.teacher = "";
       try { localStorage.setItem("eofPortal", "student"); } catch (e) { }   // lets the website header show the bell
       // phone numbers are kept in a separate private record
       const c = await getDoc(doc(db, "students", snap.id, "private", "contact")).catch(() => null);

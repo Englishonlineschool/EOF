@@ -5,9 +5,9 @@
 // students/{sid}/homework/{hid} = { title, instructions, due, file, teacher, setBy, setByName, setAt,
 //   status: "set" | "submitted" | "marked", submission: {text, file, at} | null,
 //   mark: {score, outOf, comment, byName, at} | null, readByStudent, readByTeacher }
-import { db, esc, isoDate, prettyDate, collection, doc, getDocs, setDoc, updateDoc, deleteDoc, serverTimestamp } from "./eof-portal.js?v=7";
+import { db, esc, isoDate, prettyDate, collection, doc, getDocs, setDoc, updateDoc, deleteDoc, serverTimestamp } from "./eof-portal.js?v=8";
 import { uploadFile, fileBlob, isDenied } from "./eof-chat.js?v=4";
-import { postReply } from "./eof-awards.js?v=5";
+import { postReply } from "./eof-awards.js?v=6";
 
 export const hwCol = sid => collection(db, "students", sid, "homework");
 const ms = t => t?.toMillis ? t.toMillis() : 0;

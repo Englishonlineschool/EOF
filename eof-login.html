@@ -58,7 +58,7 @@
 <footer class="portal-foot">&copy; <span id="yr"></span> English Online Forum &middot; <a href="eof-privacy-policy.html">Privacy Policy</a></footer>
 
 <script type="module">
-import { auth, configReady, currentUser, isAdmin, signInWithEmailAndPassword, sendPasswordResetEmail, friendlyError, db, doc, getDoc } from "./eof-portal.js?v=7";
+import { auth, configReady, currentUser, isAdmin, signInWithEmailAndPassword, sendPasswordResetEmail, friendlyError, db, doc, getDoc } from "./eof-portal.js?v=8";
 async function isStaff(u) {
   if (await isAdmin(u)) return true;
   try { const t = await getDoc(doc(db, "teachers", u.uid)); return t.exists() && t.data().active === true; } catch { return false; }

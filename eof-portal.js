@@ -22,6 +22,9 @@ export {
   serverTimestamp, Timestamp, deleteDoc, where, limit, onSnapshot
 };
 
+// Teachers who have left EOF: never shown anywhere in the portals, whatever old records still say
+export const REMOVED_TEACHERS = ["lorraine"];
+export const isRemovedTeacher = n => { const k = String(n || "").toLowerCase(); return !!k && REMOVED_TEACHERS.some(r => new RegExp("\\b" + r + "\\b").test(k)); };
 export const LEVELS = ["Pre-A1", "A1", "A2", "B1", "B2", "C1", "C2"];
 export const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 export const DAY_NAMES = { Mon: "Monday", Tue: "Tuesday", Wed: "Wednesday", Thu: "Thursday", Fri: "Friday", Sat: "Saturday", Sun: "Sunday" };

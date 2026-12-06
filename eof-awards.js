@@ -1,7 +1,7 @@
 // Freedom Points, Passport/Unit stamps, teacher badges, feed (notifications) and the bell.
 // Shared by eof-admin.html (staff), eof-account.html (student) and eof-bell.js (website header).
 // Everything runs in the browser against Firestore (Spark plan — no server code).
-import { db, doc, getDoc, getDocs, setDoc, updateDoc, collection, query, where, serverTimestamp, esc, prettyDate, isoDate, DAYS, DAY_NAMES } from "./eof-portal.js?v=7";
+import { db, doc, getDoc, getDocs, setDoc, updateDoc, collection, query, where, serverTimestamp, esc, prettyDate, isoDate, DAYS, DAY_NAMES, isRemovedTeacher } from "./eof-portal.js?v=8";
 import { PASSPORT_LEVELS, PASSPORT_LEVEL_LABELS, SCHOOL_UNITS, unitTestBand } from "./eof-curriculum.js?v=1";
 
 // ---------- Programmes ----------
@@ -205,6 +205,7 @@ export function threads(items) {
 // ---------- Teacher card (publicTeachers) ----------
 export const publicTeacherData = t => ({ name: t.name || "", title: t.title || "", teaches: t.teaches || "", bio: t.bio || "", photo: t.photo || null });
 export async function syncPublicTeacher(uid, t) {
+  if (isRemovedTeacher(t.name)) return false;
   const data = publicTeacherData(t);
   try {
     const cur = await getDoc(doc(db, "publicTeachers", uid));
@@ -218,7 +219,8 @@ const normT = n => String(n || "").toLowerCase().replace(/^\s*(mr|mrs|ms|miss|dr
 export const safePhoto = p => typeof p === "string" && /^data:image\/(jpeg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(p) ? p : null;
 export async function findPublicTeacher(name) {
   const snap = await getDocs(collection(db, "publicTeachers"));
-  const t = snap.docs.map(d => d.data()).find(t => normT(t.name) === normT(name)) || null;
+  if (isRemovedTeacher(name)) return null;
+  const t = snap.docs.map(d => d.data()).filter(t => !isRemovedTeacher(t.name)).find(t => normT(t.name) === normT(name)) || null;
   return t ? { ...t, photo: safePhoto(t.photo) } : null;
 }
 export const titled = t => [t.title ? String(t.title).replace(/\.?$/, ".") : "", t.name].filter(Boolean).join(" ");
