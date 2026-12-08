@@ -18,7 +18,7 @@ const ms = x => x?.toMillis ? x.toMillis() : x?.seconds ? x.seconds * 1000 : (x 
 const sizeTxt = n => n >= 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(n / 1024)) + " KB";
 // Only these open inside the browser / show as photos. Everything else (SVG, HTML, HEIC…) is downloaded,
 // so a file can never run script in the reader's portal session.
-const SAFE_IMG = /^image\/(jpeg|png|gif|webp)$/i, SAFE_OPEN = /^(image\/(jpeg|png|gif|webp)|application\/pdf)$/i;
+const SAFE_IMG = /^image\/(jpeg|png|gif|webp)$/i, SAFE_OPEN = /^(image\/(jpeg|png|gif|webp)|application\/pdf|video\/(mp4|webm|quicktime|ogg)|audio\/(mpeg|mp4|x-m4a|wav|x-wav|ogg|webm))$/i;
 export const isPhoto = f => !!f && SAFE_IMG.test(String(f.type || ""));
 const fileIcon = t => /^image\//.test(t) ? "🖼️" : /pdf/.test(t) ? "📕" : /audio\//.test(t) ? "🎧" : /sheet|excel|csv/.test(t) ? "📊" : /presentation|powerpoint/.test(t) ? "📽️" : /zip/.test(t) ? "🗜️" : "📄";
 

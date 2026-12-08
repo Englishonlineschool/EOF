@@ -3,7 +3,7 @@
 // finished loading, so the homepage stays fast for everyone else.
 import { auth, db, currentUser, isAdmin, getDoc, getDocs, doc, collection, query, where, limit } from "./eof-portal.js?v=8";
 import { mountBell, markRead, feedCol } from "./eof-awards.js?v=6";
-import { staffInbox, studentInbox, inboxBellItems } from "./eof-chat.js?v=5";
+import { staffInbox, studentInbox, inboxBellItems } from "./eof-chat.js?v=6";
 
 const el = document.getElementById("siteBell");
 const forget = () => { try { localStorage.removeItem("eofPortal"); } catch (e) { } };

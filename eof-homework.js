@@ -6,7 +6,7 @@
 //   status: "set" | "submitted" | "marked", submission: {text, file, at} | null,
 //   mark: {score, outOf, comment, byName, at} | null, readByStudent, readByTeacher }
 import { db, esc, isoDate, prettyDate, collection, doc, getDocs, setDoc, updateDoc, deleteDoc, serverTimestamp } from "./eof-portal.js?v=8";
-import { uploadFile, fileBlob, isDenied } from "./eof-chat.js?v=5";
+import { uploadFile, fileBlob, isDenied } from "./eof-chat.js?v=6";
 import { postReply } from "./eof-awards.js?v=6";
 
 export const hwCol = sid => collection(db, "students", sid, "homework");
@@ -26,7 +26,20 @@ export function hwState(h, today = isoDate()) {
   return { key: "set", label: "To do" };
 }
 const chip = st => `<span class="hw-chip hw-${st.key}">${esc(st.label)}</span>`;
-const fileLink = f => f ? `<button type="button" class="hw-file" data-hw-file='${esc(JSON.stringify(f))}'>📎 ${esc(f.name)} <small>${esc(sizeTxt(f.size || 0))}</small></button>` : "";
+const isVid = f => /^video\//.test(f.type || "") || /\.(mp4|mov|m4v|webm)$/i.test(f.name || "");
+const fileLink = f => !f ? "" : isVid(f)
+  ? `<div class="hw-video"><button type="button" class="hw-file hw-play" data-hw-play='${esc(JSON.stringify(f))}'>▶ Watch video <small>${esc(sizeTxt(f.size || 0))}</small></button></div>`
+  : `<button type="button" class="hw-file" data-hw-file='${esc(JSON.stringify(f))}'>📎 ${esc(f.name)} <small>${esc(sizeTxt(f.size || 0))}</small></button>`;
+// Play a video right inside the card
+async function playVideo(sid, btn) {
+  const f = JSON.parse(btn.dataset.hwPlay), box = btn.parentElement;
+  btn.disabled = true; btn.textContent = "Loading video…";
+  try {
+    const url = await fileBlob(sid, f);
+    box.innerHTML = `<video class="hw-player" controls playsinline preload="metadata" src="${url}"></video><a class="hint hw-dl" href="${url}" download="${esc(f.name)}">Download (${esc(sizeTxt(f.size || 0))})</a>`;
+    box.querySelector("video").play().catch(() => { });
+  } catch (e) { console.warn(e); btn.disabled = false; btn.textContent = "▶ Watch video"; alert("Couldn't load the video. Please try again."); }
+}
 const markTxt = m => m ? `${m.score !== "" && m.score != null ? `<b>${esc(String(m.score))}${m.outOf ? " / " + esc(String(m.outOf)) : ""}</b>` : ""}${m.comment ? `<div class="hw-comment">${esc(m.comment)}</div>` : ""}` : "";
 
 // Open a stored file (teacher's or student's) in a new tab / download
@@ -86,6 +99,7 @@ export function mountStaffHomework(el, o) {
   }
   el.addEventListener("click", async e => {
     const f = e.target.closest("[data-hw-file]"); if (f) { openFile(s.uid, f); return; }
+    const pv = e.target.closest("[data-hw-play]"); if (pv) { playVideo(s.uid, pv); return; }
     if (e.target.closest("[data-hw-new]")) { el.querySelector("#hwForm").classList.remove("hidden"); el.querySelector("#hwTitle").focus(); return; }
     if (e.target.closest("[data-hw-cancel]")) { el.querySelector("#hwForm").classList.add("hidden"); return; }
     if (e.target.closest("[data-hw-save]")) {
@@ -169,6 +183,7 @@ export function mountStudentHomework(el, card, o) {
   el.addEventListener("change", e => { const inp = e.target.closest("[data-hw-upload]"); if (inp) { const hn = inp.closest(".hw-card").querySelector("[data-hw-fname]"); hn.textContent = inp.files[0]?.name || ""; hn.style.color = ""; } });
   el.addEventListener("click", async e => {
     const f = e.target.closest("[data-hw-file]"); if (f) { openFile(s.uid, f); return; }
+    const pv = e.target.closest("[data-hw-play]"); if (pv) { playVideo(s.uid, pv); return; }
     const cardEl = e.target.closest("[data-hw]"); if (!cardEl) return;
     const h = rows.find(x => x.id === cardEl.dataset.hw); if (!h) return;
     if (e.target.closest("[data-hw-edit]")) { cardEl.querySelector(".hw-hand").classList.remove("hidden"); e.target.closest("[data-hw-edit]").remove(); return; }

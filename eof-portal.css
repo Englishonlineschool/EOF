@@ -650,3 +650,8 @@ tr.row-moved td:not(:last-child){opacity:.55;}
 .hw-attach{cursor:pointer;}
 .hw-actions{display:flex;gap:14px;align-items:center;margin-top:10px;}
 .hw-mark-form{margin-top:10px;padding-top:10px;border-top:1px dashed var(--line);}
+.hw-video{margin-top:8px;}
+.hw-player{display:block;width:100%;max-width:520px;max-height:360px;border-radius:12px;background:#0D1836;}
+.hw-dl{display:inline-block;margin-top:4px;font-size:12.5px;}
+.hw-play{background:#16264D;color:#fff;border-color:#16264D;}
+.hw-play small{color:rgba(255,255,255,.75);}
