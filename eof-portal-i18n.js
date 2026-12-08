@@ -74,6 +74,8 @@ const T = {
     "Write your answer here (optional if you attach a file)": "Cevabınızı buraya yazın (dosya eklerseniz isteğe bağlı)",
     "Your homework has been handed in. 👏": "Ödeviniz teslim edildi. 👏", "Write your answer or attach a file first.": "Önce cevabınızı yazın veya bir dosya ekleyin.",
     "Couldn't hand it in. Please try again.": "Teslim edilemedi. Lütfen tekrar deneyin.", "You have 1 homework to do or check.": "Yapmanız veya kontrol etmeniz gereken 1 ödev var.",
+    "📎 Attach a photo, video or file": "📎 Fotoğraf, video veya dosya ekle", "Write your answer here, or paste a link (optional if you attach a file)": "Cevabınızı buraya yazın veya bir bağlantı yapıştırın (dosya eklerseniz isteğe bağlı)",
+    "Please keep this page open while your video is prepared.": "Videonuz hazırlanırken lütfen bu sayfayı açık tutun.",
     "Show fewer": "Daha az göster", "Language is Freedom": "Language is Freedom"
   },
   ru: {
@@ -136,6 +138,8 @@ const T = {
     "Write your answer here (optional if you attach a file)": "Напишите ответ здесь (можно не писать, если прикрепили файл)",
     "Your homework has been handed in. 👏": "Домашнее задание сдано. 👏", "Write your answer or attach a file first.": "Сначала напишите ответ или прикрепите файл.",
     "Couldn't hand it in. Please try again.": "Не удалось сдать. Попробуйте снова.", "You have 1 homework to do or check.": "У вас 1 домашнее задание.",
+    "📎 Attach a photo, video or file": "📎 Прикрепить фото, видео или файл", "Write your answer here, or paste a link (optional if you attach a file)": "Напишите ответ или вставьте ссылку (можно не писать, если прикрепили файл)",
+    "Please keep this page open while your video is prepared.": "Пожалуйста, не закрывайте страницу, пока видео готовится.",
     "Show fewer": "Показать меньше", "Language is Freedom": "Language is Freedom"
   }
 };
@@ -214,6 +218,43 @@ function schedule(t) {
   return out.replace(/ · (.+) time$/, (_, c) => LANG === "tr" ? ` · ${c} saati` : ` · время: ${c}`);
 }
 
+
+// Upload messages contain the file name, so they are translated piece by piece
+const PIECES = {
+  tr: [
+    [/ Please record a shorter video \(about 1–2 minutes\), or upload it to Google Drive or YouTube and paste the link instead\./, " Lütfen daha kısa bir video çekin (yaklaşık 1–2 dakika) ya da videoyu Google Drive veya YouTube'a yükleyip bağlantısını yapıştırın."],
+    [/^“(.+)” is (.+?) — too big\./, "“$1” $2 — çok büyük."],
+    [/^“(.+)” is ([\d.,]+) minutes long\. Videos can be up to 3 minutes\./, "“$1” $2 dakika uzunluğunda. Videolar en fazla 3 dakika olabilir."],
+    [/^“(.+)” is (.+?)\. This browser can't make videos smaller\./, "“$1” $2. Bu tarayıcı videoları küçültemiyor."],
+    [/^Your browser didn't let the page prepare “(.+)”\./, "Tarayıcınız “$1” videosunun hazırlanmasına izin vermedi."],
+    [/^“(.+)” couldn't be (opened as a video|made smaller on this device)\./, "“$1” işlenemedi."],
+    [/^Even made smaller, “(.+)” is (.+?)\./, "Küçültüldükten sonra bile “$1” $2."],
+    [/^“(.+)” is (.+?)\. The limit is 15 MB — please send a smaller file\.$/, "“$1” $2. Sınır 15 MB — lütfen daha küçük bir dosya gönderin."],
+    [/^“(.+)” is (.+?)\. Files can be up to 15 MB \(videos up to 3 minutes\)\.$/, "“$1” $2. Dosyalar en fazla 15 MB olabilir (videolar en fazla 3 dakika)."],
+    [/^Preparing your video… (\d+)% — please keep this page open$/, "Videonuz hazırlanıyor… %$1 — lütfen bu sayfayı açık tutun"],
+    [/^Preparing video… (\d+)%$/, "Video hazırlanıyor… %$1"], [/^Uploading… (\d+)%$/, "Yükleniyor… %$1"]
+  ],
+  ru: [
+    [/ Please record a shorter video \(about 1–2 minutes\), or upload it to Google Drive or YouTube and paste the link instead\./, " Запишите видео покороче (1–2 минуты) или загрузите его на Google Диск или YouTube и вставьте ссылку."],
+    [/^“(.+)” is (.+?) — too big\./, "«$1»: $2 — слишком большой файл."],
+    [/^“(.+)” is ([\d.,]+) minutes long\. Videos can be up to 3 minutes\./, "«$1» длится $2 мин. Видео может быть не длиннее 3 минут."],
+    [/^“(.+)” is (.+?)\. This browser can't make videos smaller\./, "«$1»: $2. Этот браузер не умеет уменьшать видео."],
+    [/^Your browser didn't let the page prepare “(.+)”\./, "Браузер не разрешил подготовить «$1»."],
+    [/^“(.+)” couldn't be (opened as a video|made smaller on this device)\./, "Не удалось обработать «$1»."],
+    [/^Even made smaller, “(.+)” is (.+?)\./, "Даже после уменьшения «$1»: $2."],
+    [/^“(.+)” is (.+?)\. The limit is 15 MB — please send a smaller file\.$/, "«$1»: $2. Ограничение — 15 МБ, отправьте файл поменьше."],
+    [/^“(.+)” is (.+?)\. Files can be up to 15 MB \(videos up to 3 minutes\)\.$/, "«$1»: $2. Файлы — до 15 МБ (видео — до 3 минут)."],
+    [/^Preparing your video… (\d+)% — please keep this page open$/, "Готовим видео… $1% — не закрывайте страницу"],
+    [/^Preparing video… (\d+)%$/, "Готовим видео… $1%"], [/^Uploading… (\d+)%$/, "Загрузка… $1%"]
+  ]
+};
+function pieces(t) {
+  if (!/^(“|Your browser|Even made smaller|Preparing|Uploading…)/.test(t)) return null;
+  let out = t, hit = false;
+  for (const [rx, r] of PIECES[LANG]) if (rx.test(out)) { out = out.replace(rx, r); hit = true; }
+  return hit ? out : null;
+}
+
 // Content written by people (or names) — never translated
 const SKIP = ".chat-txt, .chat-by, .chat-doc, .fd-body, .fd-replies p, #teacherBody p, .ci-main b, [data-no-i18n], .portal-brand b, #heroName, #fName, script, style";
 function tr(text) {
@@ -221,6 +262,7 @@ function tr(text) {
   if (!t || !/[A-Za-z]/.test(t)) return null;
   const dict = T[LANG];
   if (dict[t] != null) return dict[t];
+  const pc = pieces(t); if (pc) return pc;
   if (SCHED.test(t)) return schedule(t);
   for (const [rx, f] of P[LANG]) { const m = t.match(rx); if (m) return f(m); }
   if (hasDate(t)) { const r = replDates(t); if (r !== t) return r; if (new RegExp(`^(${DRX})$`).test(t)) return replDays(t); }

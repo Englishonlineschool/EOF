@@ -6,9 +6,11 @@
 import { db, doc, getDoc, getDocs, setDoc, updateDoc, collection, query, where, onSnapshot, serverTimestamp, esc } from "./eof-portal.js?v=8";
 
 export const THREAD_IDS = ["teacher", "school"];
-export const MAX_FILE = 5 * 1024 * 1024;          // 5 MB per file (photos are made smaller first)
+export const MAX_FILE = 15 * 1024 * 1024;         // 15 MB per file (photos and big videos are made smaller first)
+export const MAX_VIDEO_IN = 400 * 1024 * 1024;     // a phone video up to this size can be picked; it is shrunk before upload
+const MAX_VIDEO_SEC = 180;                         // videos longer than 3 minutes are too long to shrink under 15 MB
 const CHUNK = 700000;                               // characters of base64 per Firestore document (< 1 MB limit)
-const ACCEPT = "image/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.rtf,.odt,.mp3,.m4a,.wav,.ogg,.webm,.zip";
+const ACCEPT = "image/*,video/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.rtf,.odt,.mp3,.m4a,.wav,.ogg,.webm,.mp4,.mov,.zip";
 export const isDenied = e => /permission|insufficient/i.test(String(e?.code || "") + " " + String(e?.message || ""));
 export const msgCol = (sid, tid) => collection(db, "students", sid, "threads", tid, "messages");
 export const inboxRef = (sid, tid) => doc(db, "inbox", `${sid}_${tid}`);
@@ -73,9 +75,58 @@ async function shrinkImage(file) {
     return new File([blob], file.name.replace(/\.[a-z0-9]+$/i, "") + ".jpg", { type: "image/jpeg" });
   } catch (e) { return file; }
 }
-export async function uploadFile(s, tid, file, me, progress) {
-  file = await shrinkImage(file);
-  if (file.size > MAX_FILE) throw Object.assign(new Error(`“${file.name}” is ${sizeTxt(file.size)}. The limit is 5 MB — please send a smaller file.`), { code: "too-big" });
+// Big phone videos are re-recorded in the browser at about 640 px and a low bit rate, so a video of up to
+// 3 minutes fits under 15 MB. It plays (silently) in the background in real time — a 1-minute video takes ~1 minute.
+const isVideo = f => /^video\//.test(f.type) || /\.(mp4|mov|m4v|webm|3gp)$/i.test(f.name || "");
+const tooBig = (msg) => Object.assign(new Error(msg), { code: "too-big" });
+function recType() {
+  if (!window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream) return null;
+  for (const t of ["video/mp4;codecs=avc1.42E01E,mp4a.40.2", "video/mp4", "video/webm;codecs=vp8,opus", "video/webm"]) { try { if (MediaRecorder.isTypeSupported(t)) return t; } catch (e) { } }
+  return null;
+}
+export async function shrinkVideo(file, onPrep) {
+  if (!isVideo(file) || file.size <= MAX_FILE) return file;
+  const LINK = " Please record a shorter video (about 1–2 minutes), or upload it to Google Drive or YouTube and paste the link instead.";
+  if (file.size > MAX_VIDEO_IN) throw tooBig(`“${file.name}” is ${sizeTxt(file.size)} — too big.` + LINK);
+  const type = recType();
+  if (!type) throw tooBig(`“${file.name}” is ${sizeTxt(file.size)}. This browser can't make videos smaller.` + LINK);
+  const url = URL.createObjectURL(file), v = document.createElement("video");
+  v.src = url; v.playsInline = true; v.preload = "auto"; v.setAttribute("playsinline", "");
+  let ac = null, raf = 0, timer = 0;
+  try {
+    await new Promise((res, rej) => { v.onloadedmetadata = res; v.onerror = () => rej(tooBig(`“${file.name}” couldn't be opened as a video.` + LINK)); });
+    if (v.duration > MAX_VIDEO_SEC + 1) throw tooBig(`“${file.name}” is ${Math.round(v.duration / 60 * 10) / 10} minutes long. Videos can be up to 3 minutes.` + LINK);
+    const k = Math.min(1, 640 / Math.max(v.videoWidth || 640, v.videoHeight || 480));
+    const c = document.createElement("canvas");
+    c.width = Math.max(2, Math.round((v.videoWidth || 640) * k / 2) * 2); c.height = Math.max(2, Math.round((v.videoHeight || 480) * k / 2) * 2);
+    const g = c.getContext("2d");
+    const tracks = [...c.captureStream(25).getVideoTracks()];
+    try {   // sound: routed through Web Audio into the recording (not to the speakers)
+      ac = new (window.AudioContext || window.webkitAudioContext)();
+      const dest = ac.createMediaStreamDestination(); ac.createMediaElementSource(v).connect(dest);
+      tracks.push(...dest.stream.getAudioTracks()); if (ac.state === "suspended") await ac.resume();
+    } catch (e) { console.warn("video sound", e); }
+    const rec = new MediaRecorder(new MediaStream(tracks), { mimeType: type, videoBitsPerSecond: 450000, audioBitsPerSecond: 64000 });
+    const parts = []; rec.ondataavailable = e => { if (e.data && e.data.size) parts.push(e.data); };
+    const stopped = new Promise(r => { rec.onstop = r; });
+    const draw = () => { try { g.drawImage(v, 0, 0, c.width, c.height); } catch (e) { } onPrep && onPrep(Math.min(99, Math.round(v.currentTime / (v.duration || 1) * 100))); };
+    const loop = () => { draw(); if (!v.ended) raf = requestAnimationFrame(loop); };
+    rec.start(1000);
+    try { await v.play(); } catch (e) { throw tooBig(`Your browser didn't let the page prepare “${file.name}”.` + LINK); }
+    loop(); timer = setInterval(draw, 200);   // keeps drawing if the tab is in the background
+    await new Promise(r => { v.onended = r; });
+    draw(); rec.stop(); await stopped;
+    const ext = type.includes("mp4") ? "mp4" : "webm";
+    const out = new File(parts, String(file.name || "video").replace(/\.[a-z0-9]+$/i, "") + "." + ext, { type: type.split(";")[0] });
+    if (!out.size) throw tooBig(`“${file.name}” couldn't be made smaller on this device.` + LINK);
+    if (out.size > MAX_FILE) throw tooBig(`Even made smaller, “${file.name}” is ${sizeTxt(out.size)}.` + LINK);
+    onPrep && onPrep(100);
+    return out;
+  } finally { cancelAnimationFrame(raf); clearInterval(timer); try { v.pause(); } catch (e) { } if (ac) ac.close().catch(() => { }); URL.revokeObjectURL(url); }
+}
+export async function uploadFile(s, tid, file, me, progress, onPrep) {
+  file = await shrinkVideo(await shrinkImage(file), onPrep);
+  if (file.size > MAX_FILE) throw tooBig(`“${file.name}” is ${sizeTxt(file.size)}. The limit is 15 MB — please send a smaller file.`);
   const b64 = toB64(await file.arrayBuffer()), n = Math.max(1, Math.ceil(b64.length / CHUNK));
   const ref = doc(collection(db, "students", s.uid, "files"));
   const meta = { name: String(file.name || "file").slice(0, 120), type: file.type || "application/octet-stream", size: file.size, chunks: n, thread: tid, by: me.uid, byRole: me.role, at: serverTimestamp(), complete: false };
@@ -94,9 +145,9 @@ export async function fileBlob(sid, f) {
 }
 
 // ---------- Send ----------
-export async function sendMessage(s, tid, me, text, file, progress) {
+export async function sendMessage(s, tid, me, text, file, progress, onPrep) {
   let f = null;
-  if (file) f = await uploadFile(s, tid, file, me, progress);
+  if (file) f = await uploadFile(s, tid, file, me, progress, onPrep);
   const ref = doc(msgCol(s.uid, tid));
   await setDoc(ref, {
     text: String(text || "").slice(0, 2000), file: f, uid: me.uid, byRole: me.role, byName: me.name || "",
@@ -133,7 +184,7 @@ export function mountChat(el, o) {
       e.preventDefault(); form.requestSubmit ? form.requestSubmit() : form.dispatchEvent(new Event("submit", { cancelable: true }));
     }
   });
-  fileIn.addEventListener("change", () => { const f = fileIn.files[0]; fileIn.value = ""; if (!f) return; if (f.size > 25 * 1024 * 1024 || (!/^image\//.test(f.type) && f.size > MAX_FILE)) { setStatus(`“${f.name}” is ${sizeTxt(f.size)}. Files can be up to 5 MB.`, true); return; } pending = f; showChip(); setStatus(""); input.focus(); });
+  fileIn.addEventListener("change", () => { const f = fileIn.files[0]; fileIn.value = ""; if (!f) return; if (f.size > (isVideo(f) ? MAX_VIDEO_IN : 25 * 1024 * 1024) || (!/^image\//.test(f.type) && !isVideo(f) && f.size > MAX_FILE)) { setStatus(`“${f.name}” is ${sizeTxt(f.size)}. Files can be up to 15 MB (videos up to 3 minutes).`, true); return; } pending = f; showChip(); setStatus(""); input.focus(); });
   chip.addEventListener("click", e => { if (e.target.closest("[data-unpick]")) { pending = null; showChip(); } });
 
   const dayLabel = t => { const d = new Date(t), n = new Date(), y = new Date(Date.now() - 864e5); return d.toDateString() === n.toDateString() ? "Today" : d.toDateString() === y.toDateString() ? "Yesterday" : d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: d.getFullYear() === n.getFullYear() ? undefined : "numeric" }); };
@@ -198,7 +249,7 @@ export function mountChat(el, o) {
     const text = input.value.trim(); if (!text && !pending) { input.focus(); return; }
     sending = true; el.querySelector(".chat-send").disabled = true; setStatus(pending ? "Sending…" : "");
     try {
-      await sendMessage(o.s, o.tid, o.me, text, pending, (i, n) => setStatus(n > 1 ? `Uploading ${pending ? pending.name : "file"}… ${Math.round(i / n * 100)}%` : `Uploading ${pending ? pending.name : "file"}…`));
+      await sendMessage(o.s, o.tid, o.me, text, pending, (i, n) => setStatus(n > 1 ? `Uploading ${pending ? pending.name : "file"}… ${Math.round(i / n * 100)}%` : `Uploading ${pending ? pending.name : "file"}…`), p => setStatus(`Preparing your video… ${p}% — please keep this page open`));
       input.value = ""; grow(); pending = null; showChip(); setStatus("");
       o.onSent && o.onSent();
     } catch (ex) { setStatus(ex.code === "too-big" ? ex.message : isDenied(ex) ? "Chat is being switched on — please try again a little later." : "Couldn't send. Please check your connection and try again.", true); }

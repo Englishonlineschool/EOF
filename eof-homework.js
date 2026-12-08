@@ -6,7 +6,7 @@
 //   status: "set" | "submitted" | "marked", submission: {text, file, at} | null,
 //   mark: {score, outOf, comment, byName, at} | null, readByStudent, readByTeacher }
 import { db, esc, isoDate, prettyDate, collection, doc, getDocs, setDoc, updateDoc, deleteDoc, serverTimestamp } from "./eof-portal.js?v=8";
-import { uploadFile, fileBlob, isDenied } from "./eof-chat.js?v=4";
+import { uploadFile, fileBlob, isDenied } from "./eof-chat.js?v=5";
 import { postReply } from "./eof-awards.js?v=6";
 
 export const hwCol = sid => collection(db, "students", sid, "homework");
@@ -60,7 +60,7 @@ export function mountStaffHomework(el, o) {
         <div class="field"><label for="hwText">Instructions</label><textarea class="input" id="hwText" rows="3" maxlength="1500" placeholder="What should ${esc(s.name.split(" ")[0])} do?"></textarea></div>
         <div class="inline-form">
           <div class="field"><label for="hwDue">Due date</label><input class="input" id="hwDue" type="date" value="${addDays(today, 3)}"></div>
-          <div class="field"><label for="hwFile">File <span class="hint" style="display:inline">(optional, max 5 MB)</span></label><input class="input" id="hwFile" type="file"></div>
+          <div class="field"><label for="hwFile">File <span class="hint" style="display:inline">(optional, max 15 MB; videos up to 3 min)</span></label><input class="input" id="hwFile" type="file"></div>
         </div>
         <div class="err" id="hwErr"></div>
         <div class="modal-actions"><button class="btn btn-ghost btn-sm" type="button" data-hw-cancel>Cancel</button><button class="btn btn-primary btn-sm" type="button" data-hw-save>Set &amp; notify</button></div>
@@ -95,7 +95,7 @@ export function mountStaffHomework(el, o) {
       if (!title) { err.textContent = "Give the homework a title."; return; }
       busy = true; const btn = e.target.closest("[data-hw-save]"); btn.disabled = true; btn.textContent = file ? "Uploading…" : "Saving…";
       try {
-        const up = file ? await uploadFile(s, "teacher", file, o.me) : null;
+        const up = file ? await uploadFile(s, "teacher", file, o.me, (i, n) => { btn.textContent = `Uploading… ${Math.round(i / n * 100)}%`; }, p => { btn.textContent = `Preparing video… ${p}%`; }) : null;
         await setDoc(doc(hwCol(s.uid)), { title, instructions, due, file: up, teacher: s.teacher || "", setBy: o.me.uid, setByName: o.byName, setAt: serverTimestamp(),
           status: "set", submission: null, mark: null, readByStudent: false, readByTeacher: true });
         await o.notify(s, { type: "comment", title: `New homework: ${title}`, body: `${instructions ? instructions + "\n" : ""}Due: ${prettyDate(due)}. Open My homework in your portal to hand it in.`, date: today });
@@ -161,12 +161,12 @@ export function mountStudentHomework(el, card, o) {
       ${h.mark ? `<div class="hw-mark"><div class="hw-sub-h">Your teacher's mark</div><div data-no-i18n>${markTxt(h.mark)}</div></div>` : ""}
       ${sub ? `<div class="hw-sub"><div class="hw-sub-h">What you handed in</div>${sub.text ? `<div class="hw-text" data-no-i18n>${esc(sub.text)}</div>` : ""}${fileLink(sub.file)}${canEdit ? `<div class="hint" style="margin:6px 0 0">You can change it until your teacher marks it.</div>` : ""}</div>` : ""}
       ${canEdit ? `<div class="hw-hand ${sub ? "hidden" : ""}">
-        <textarea class="input" rows="3" maxlength="3000" data-hw-answer placeholder="Write your answer here (optional if you attach a file)">${esc(sub?.text || "")}</textarea>
-        <div class="hw-hand-row"><label class="btn btn-ghost btn-sm hw-attach">📎 Attach a photo or file<input type="file" data-hw-upload hidden></label><span class="hint" data-hw-fname style="margin:0"></span><span style="flex:1"></span><button class="btn btn-primary btn-sm" type="button" data-hw-send>Hand in</button></div>
+        <textarea class="input" rows="3" maxlength="3000" data-hw-answer placeholder="Write your answer here, or paste a link (optional if you attach a file)">${esc(sub?.text || "")}</textarea>
+        <div class="hw-hand-row"><label class="btn btn-ghost btn-sm hw-attach">📎 Attach a photo, video or file<input type="file" data-hw-upload accept="image/*,video/*,audio/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.rtf,.odt,.zip" hidden></label><span class="hint" data-hw-fname style="margin:0"></span><span style="flex:1"></span><button class="btn btn-primary btn-sm" type="button" data-hw-send>Hand in</button></div>
       </div>${sub ? `<button class="linkbtn" type="button" data-hw-edit>Change what I handed in</button>` : ""}` : ""}
     </div>`;
   }
-  el.addEventListener("change", e => { const inp = e.target.closest("[data-hw-upload]"); if (inp) inp.closest(".hw-card").querySelector("[data-hw-fname]").textContent = inp.files[0]?.name || ""; });
+  el.addEventListener("change", e => { const inp = e.target.closest("[data-hw-upload]"); if (inp) { const hn = inp.closest(".hw-card").querySelector("[data-hw-fname]"); hn.textContent = inp.files[0]?.name || ""; hn.style.color = ""; } });
   el.addEventListener("click", async e => {
     const f = e.target.closest("[data-hw-file]"); if (f) { openFile(s.uid, f); return; }
     const cardEl = e.target.closest("[data-hw]"); if (!cardEl) return;
@@ -177,11 +177,11 @@ export function mountStudentHomework(el, card, o) {
       if (!text && !file && !h.submission?.file) { o.toast("Write your answer or attach a file first.", "bad"); return; }
       btn.disabled = true; btn.textContent = file ? "Uploading…" : "Sending…";
       try {
-        const up = file ? await uploadFile(s, "teacher", file, o.me) : (h.submission?.file || null);
+        const up = file ? await uploadFile(s, "teacher", file, o.me, (i, n) => { btn.textContent = `Uploading… ${Math.round(i / n * 100)}%`; }, p => { btn.textContent = `Preparing video… ${p}%`; const hint = cardEl.querySelector("[data-hw-fname]"); if (hint) hint.textContent = "Please keep this page open while your video is prepared."; }) : (h.submission?.file || null);
         await updateDoc(doc(hwCol(s.uid), h.id), { status: "submitted", submission: { text, file: up, at: serverTimestamp() }, readByTeacher: false, readByStudent: true });
         try { await postReply(s, { id: null, title: `Homework: ${h.title}` }, `I've handed in my homework: ${h.title}`, o.user); } catch (x) { console.warn(x); }
         o.toast("Your homework has been handed in. 👏"); await load();
-      } catch (ex) { console.warn(ex); o.toast(ex.code === "too-big" ? ex.message : "Couldn't hand it in. Please try again.", "bad"); btn.disabled = false; btn.textContent = "Hand in"; }
+      } catch (ex) { console.warn(ex); o.toast(ex.code === "too-big" ? ex.message : "Couldn't hand it in. Please try again.", "bad"); btn.disabled = false; btn.textContent = "Hand in"; const hint = cardEl.querySelector("[data-hw-fname]"); if (hint) { hint.textContent = ex.code === "too-big" ? ex.message : ""; hint.style.color = "var(--red-dark)"; } }
     }
   });
   load();
