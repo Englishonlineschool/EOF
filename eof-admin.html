@@ -147,8 +147,9 @@
     <section id="tab-messages" class="hidden">
       <div class="toolbar">
         <select class="input admin-only" id="msgScope" style="max-width:230px" aria-label="Which conversations">
+          <option value="mine">My students</option>
           <option value="school">School inbox</option>
-          <option value="teacher">Students ↔ teachers</option>
+          <option value="teacher">All students ↔ teachers</option>
         </select>
         <select class="input" id="msgNew" style="max-width:260px" aria-label="Start a conversation"></select>
         <span style="flex:1"></span>
@@ -498,7 +499,7 @@ import { mountChat, staffInbox, inboxBellItems } from "./eof-chat.js?v=6";
 import { canDo, finalParts, PROGRESS_CHECK_PARTS, UNIT_TEST_PARTS } from "./eof-curriculum.js?v=1";
 import { avatarFor, avatarUrl, avatarJpeg, openAvatarPicker } from "./eof-avatars.js?v=1";
 import { downloadCertificate, newCertNo, certTitle, certCourse, LEVEL_NAMES } from "./eof-cert-pdf.js?v=1";
-import { mountStaffHomework, toMark } from "./eof-homework.js?v=3";
+import { mountStaffHomework, toMark } from "./eof-homework.js?v=4";
 import { STATUS, statusLabel, statusBadge, attRowsOf, attCounts, attDate, isMakeupId, newMakeupId, toZone, TEACHER_CITIES, teacherTz, teacherCity, shortDay, packageUsage, packagePill, packagePass, totalLessons } from "./eof-lessons.js?v=11";
 const $ = id => document.getElementById(id);
 
@@ -506,7 +507,7 @@ let IS_TEACHER = false;   // set once we know; safe to read even while the page 
 $("logoutBtn").addEventListener("click", async () => { try { localStorage.removeItem("eofPortal"); } catch (e) { } await signOut(auth); location.replace(IS_TEACHER ? "eof-admin-login.html?as=teacher" : "eof-admin-login.html"); });
 
 const me = await currentUser();
-if (!me) { location.replace("eof-admin-login.html"); throw new Error("not signed in"); }
+if (!me) { try { if (location.search) sessionStorage.setItem("eofAfterLogin", location.search); } catch (e) { } location.replace("eof-admin-login.html"); throw new Error("not signed in"); }
 const ADMIN = await isAdmin(me);
 let TEACHER = null;   // {name, ...} when a teacher is logged in
 if (!ADMIN) {
@@ -1681,7 +1682,7 @@ function startBell() {
     footer: "Chat messages and replies to badges, comments and results. Click one to open it.",
     load: async () => {
       let chats = [];
-      try { bellInbox = await staffInbox({ admin: ADMIN, teacherName: TEACHER?.name, tid: ADMIN ? "school" : "teacher" }); chats = inboxBellItems(bellInbox, "staff"); updateMsgDot(); } catch (e) { }
+      try { bellInbox = await ownInbox(); chats = inboxBellItems(bellInbox, "staff"); updateMsgDot(); } catch (e) { }
       const lists = await Promise.all(pool().map(s => getDocs(query(feedCol(s.uid), where("readByTeacher", "==", false)))
         .then(q => q.docs.map(d => ({ id: d.id, ...d.data(), sid: s.uid, studentName: d.data().studentName || s.name }))).catch(() => [])));
       const fresh = lists.flat().filter(x => x.type === "reply");
@@ -1696,7 +1697,7 @@ function startBell() {
       unread.forEach(u => { const c = (feedCache[u.sid] || []).find(x => x.id === u.id); if (c) c.readByTeacher = true; });
     },
     onItemClick: it => {
-      if (it?.chat) { if (ADMIN) $("msgScope").value = it.tid; showTab("messages"); loadInbox().then(() => openStaffChat(it.sid, it.tid)); return; }
+      if (it?.chat) { goToChat(it.sid, it.tid); return; }
       const s = it && students.find(x => x.uid === it.sid); if (s) { openModal(s); setMTab("progress"); }
     }
   });
@@ -1745,7 +1746,7 @@ async function renderToday() {
       tdCard("📅", "Today's lessons", today.length, today.length ? `<div class="td-list">${today.map(r => tdLessonRow(r, date)).join("")}</div>` : `<p class="hint">No lessons today.</p>`),
       tdCard("⚠️", "Not marked yet", unmarked.length, unmarked.length ? `<p class="hint" style="margin:0 0 8px">Lessons from the last 7 days with no Present / Absent / Cancelled mark. Click one to mark it.</p><div class="td-list">${unmarked.slice(-12).reverse().map(x => tdLessonRow(x.r, x.d, true)).join("")}</div>` : `<p class="hint">Every lesson is marked. 👍</p>`, unmarked.length ? " warn" : ""),
       tdCard("📚", "Homework to mark", todayHw ? (todayHw.off ? null : todayHw.length) : null, !todayHw ? `<p class="hint">Loading&hellip;</p>` : todayHw.off ? `<p class="hint">Homework switches on when the new database rules are published.</p>` : todayHw.length ? `<div class="td-list">${todayHw.slice(0, 8).map(x => `<button type="button" class="td-row" data-td-hw="${esc(x.s.uid)}"><span class="td-time">${esc(shortDay(x.h.due))}</span><span class="td-main"><b>${esc(x.s.name)}</b><small>${esc(x.h.title)}</small></span><span class="td-st"><span class="badge present">Handed in</span></span></button>`).join("")}</div>` : `<p class="hint">Nothing waiting to be marked.</p>`),
-      tdCard("✉️", ADMIN ? "Unread messages to the school" : "Unread messages", todayInbox ? unread.length : null, !todayInbox ? `<p class="hint">Loading&hellip;</p>` : unread.length ? `<div class="td-list">${unread.slice(0, 8).map(x => `<button type="button" class="td-row" data-td-chat="${esc(x.sid)}"><span class="td-time">${esc(whenShort(x.lastAt))}</span><span class="td-main"><b>${esc(x.studentName || "Student")}</b><small>${esc(String(x.lastText || "").slice(0, 70))}</small></span></button>`).join("")}</div>` : `<p class="hint">No unread messages.</p>`),
+      tdCard("✉️", "Unread messages", todayInbox ? unread.length : null, !todayInbox ? `<p class="hint">Loading&hellip;</p>` : unread.length ? `<div class="td-list">${unread.slice(0, 8).map(x => `<button type="button" class="td-row" data-td-chat="${esc(x.sid)}" data-td-tid="${esc(x.tid)}"><span class="td-time">${esc(whenShort(x.lastAt))}</span><span class="td-main"><b>${esc(x.studentName || "Student")}</b><small>${x.tid === "school" ? "To the school · " : ""}${esc(String(x.lastText || "").slice(0, 70))}</small></span></button>`).join("")}</div>` : `<p class="hint">No unread messages.</p>`),
       ...(ADMIN ? [
         tdCard("📝", "Placement tests — last 7 days", todayTests ? tests.length : null, !todayTests ? `<p class="hint">Loading&hellip;</p>` : tests.length ? `<div class="td-list">${tests.slice(0, 8).map(t => `<button type="button" class="td-row" data-td-tests><span class="td-time">${esc(shortDay(t.date))}</span><span class="td-main"><b>${esc(t.name)}</b><small>${esc([t.label, t.contact].filter(Boolean).join(" · "))}</small></span><span class="td-st"><span class="level-pill">${esc(t.level || "—")}</span></span></button>`).join("")}</div>` : `<p class="hint">No new placement tests this week.</p>`),
         tdCard("🎟️", "Lesson packages to renew", pk.length, pk.length ? `<div class="td-list">${pk.map(x => `<button type="button" class="td-row" data-td-student="${esc(x.s.uid)}"><span class="td-main"><b>${esc(x.s.name)}</b><small>${x.u.state === "over" ? `${x.u.over} lesson${x.u.over === 1 ? "" : "s"} over the package` : x.u.state === "done" ? "Every lesson used" : `${x.u.left} lesson${x.u.left === 1 ? "" : "s"} left`}</small></span><span class="td-st">${packagePill(x.u)}</span></button>`).join("")}</div>` : `<p class="hint">No packages finished or nearly finished.</p>`)
@@ -1755,7 +1756,7 @@ async function renderToday() {
   };
   paint();
   // Slower data, fetched once per visit
-  staffInbox({ admin: ADMIN, teacherName: TEACHER?.name }).then(r => { todayInbox = r; paint(); }).catch(() => { todayInbox = []; paint(); });
+  ownInbox().then(r => { todayInbox = r; paint(); }).catch(() => { todayInbox = []; paint(); });
   toMark(active).then(r => { todayHw = r; paint(); }).catch(() => { todayHw = []; paint(); });
   if (ADMIN) getDocs(collection(db, "placementTests")).then(q => {
     todayTests = q.docs.map(d => { const x = d.data(), r = x.r || {}; return { id: d.id, date: x.date || String(r.issuedOn || "").slice(0, 10), name: r.name || "Student", level: r.level || "", label: r.testLabel || "", contact: r.contact || "" }; })
@@ -1767,7 +1768,7 @@ $("tdGrid").addEventListener("click", e => {
   const day = e.target.closest("[data-td-day]");
   if (day) { $("attDate").value = day.dataset.tdDay; showTab("attendance"); return; }
   const ch = e.target.closest("[data-td-chat]");
-  if (ch) { showTab("messages"); setTimeout(() => openStaffChat(ch.dataset.tdChat, ADMIN ? "school" : "teacher"), 300); return; }
+  if (ch) { goToChat(ch.dataset.tdChat, ch.dataset.tdTid || "teacher"); return; }
   if (e.target.closest("[data-td-tests]")) { showTab("tests"); return; }
   const hw = e.target.closest("[data-td-hw]");
   if (hw) { const s = students.find(x => x.uid === hw.dataset.tdHw); if (s) { openModal(s); setMTab("homework"); } return; }
@@ -1784,30 +1785,64 @@ if (ADMIN) (async () => {
   } catch (e) { console.warn("data fix", e); }
 })();
 
+// ---------- Links from notification emails ----------
+// eof-admin.html?chat=<studentId>&t=teacher|school → that conversation;  ?student=<studentId>&mt=homework|progress|… → that record & tab
+function openFromLink() {
+  const q = new URLSearchParams(location.search), chat = q.get("chat"), sid = q.get("student");
+  if (!chat && !sid) return;
+  history.replaceState(null, "", location.pathname);   // tidy address bar
+  if (chat) { if (students.some(x => x.uid === chat)) goToChat(chat, q.get("t") === "school" ? "school" : "teacher"); else toast("That conversation isn't in your list.", "bad"); return; }
+  const s = students.find(x => x.uid === sid);
+  if (!s) { toast("That student isn't in your list.", "bad"); return; }
+  openModal(s); const mt = q.get("mt"); if (mt) setTimeout(() => setMTab(mt), 50);
+}
+
 // ---------- Messages (chat with students) ----------
 let inboxItems = [], bellInbox = [], staffChat = null, chatKey = null, inboxToken = 0;
-const msgTid = () => ADMIN ? $("msgScope").value : "teacher";
+// The admin is also the teacher of her/his own students: "mine" = teacher conversations of students whose
+// Teacher field is the admin's own name (e.g. Mashel Auma). Those count as the admin's own inbox.
+const msgScope = () => ADMIN ? $("msgScope").value : "teacher";
+const msgTid = () => msgScope() === "school" ? "school" : "teacher";
+const normName = n => String(n || "").toLowerCase().replace(/^\s*(mr|mrs|ms|miss|dr)\.?\s+/, "").replace(/\s+/g, " ").trim();
+const myTeacherName = () => normName(TEACHER ? TEACHER.name : (teachers.find(t => t.role === "admin")?.name || "Mashel Auma"));
+const isMine = x => normName(x.teacher) === myTeacherName();
+// Everything that is the logged-in person's own to answer: admin = school inbox + own students; teacher = her students
+async function ownInbox() {
+  if (!ADMIN) return staffInbox({ admin: false, teacherName: TEACHER?.name });
+  const [school, teach] = await Promise.all([staffInbox({ admin: true, tid: "school" }), staffInbox({ admin: true, tid: "teacher" })]);
+  return [...school, ...teach.filter(isMine)].sort((a, b) => (b.lastAt?.toMillis?.() || 0) - (a.lastAt?.toMillis?.() || 0));
+}
 const whenShort = x => { const t = x?.toMillis ? x.toMillis() : x?.seconds ? x.seconds * 1000 : 0; if (!t) return ""; const d = new Date(t); return d.toDateString() === new Date().toDateString() ? d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) : d.toLocaleDateString("en-GB", { day: "numeric", month: "short" }); };
 function updateMsgDot() {
-  // the tab count always refers to the person's own inbox (admin: school; teacher: her students)
-  const own = msgTid() === (ADMIN ? "school" : "teacher") && inboxItems.length ? inboxItems : bellInbox;
-  const n = own.filter(x => x.unreadStaff && x.tid === (ADMIN ? "school" : "teacher")).length;
+  // the tab count = the person's own unread conversations (admin: school inbox + own students; teacher: her students)
+  const n = bellInbox.filter(x => x.unreadStaff).length;
   $("msgDot").textContent = n; $("msgDot").classList.toggle("hidden", !n);
+  if (ADMIN) {   // unread counts in the scope picker
+    const school = bellInbox.filter(x => x.unreadStaff && x.tid === "school").length, mine = bellInbox.filter(x => x.unreadStaff && x.tid === "teacher").length;
+    const o = $("msgScope").options;
+    o[0].textContent = "My students" + (mine ? ` (${mine} new)` : ""); o[1].textContent = "School inbox" + (school ? ` (${school} new)` : "");
+  }
+}
+// Open one conversation from anywhere (bell, Today page, email link)
+async function goToChat(sid, tid) {
+  if (ADMIN) { const s = students.find(x => x.uid === sid); $("msgScope").value = tid === "school" ? "school" : (s && isMine(s) ? "mine" : "teacher"); }
+  showTab("messages"); await loadInbox(); openStaffChat(sid, tid);
 }
 async function loadInbox() {
   let off = false, rows = [];
-  const token = ++inboxToken, tid = msgTid();
-  try { rows = await staffInbox({ admin: ADMIN, teacherName: TEACHER?.name, tid }); }
+  const token = ++inboxToken, tid = msgTid(), scope = msgScope();
+  try { rows = await staffInbox({ admin: ADMIN, teacherName: TEACHER?.name, tid }); if (scope === "mine") rows = rows.filter(isMine); }
   catch (e) { off = isDenied(e); }
-  if (token !== inboxToken || tid !== msgTid()) return;   // a newer load (or another scope) won
+  if (token !== inboxToken || scope !== msgScope()) return;   // a newer load (or another scope) won
   inboxItems = rows;
   $("msgSoon").classList.toggle("hidden", !off);
   // "Start a conversation" list: a teacher's own students; the admin can write to any current student
-  const pool = students.filter(s => TEACHER || (s.status || "active") !== "left").filter(s => msgTid() === "school" || s.teacher).sort((a, b) => String(a.name).localeCompare(String(b.name)));
+  const pool = students.filter(s => TEACHER || (s.status || "active") !== "left").filter(s => msgTid() === "school" || (msgScope() === "mine" ? isMine(s) : s.teacher)).sort((a, b) => String(a.name).localeCompare(String(b.name)));
   $("msgNew").innerHTML = `<option value="">✉️ New message to…</option>` + pool.map(s => `<option value="${s.uid}">${esc(s.name)}${!s.authUid ? " (no login yet)" : ""}</option>`).join("");
-  $("msgHint").textContent = TEACHER ? "Messages with your students. Students can send photos and documents (up to 5 MB); so can you. Click a photo or file to open it."
+  $("msgHint").textContent = TEACHER ? "Messages with your students. Students can send photos, videos and documents (up to 15 MB); so can you. Click a photo or file to open it."
+    : msgScope() === "mine" ? "Messages from your own students (you are their teacher). Homework they send here also appears in their record → Homework tab."
     : msgTid() === "school" ? "Messages students send to the school. Only the admin sees these — teachers don't." : "Every student ↔ teacher conversation, for the admin's overview. You can reply too; your name is shown.";
-  renderInbox(); if (msgTid() === (ADMIN ? "school" : "teacher")) updateMsgDot();
+  renderInbox();
 }
 function renderInbox() {
   const tid = msgTid();
@@ -1827,8 +1862,8 @@ function openStaffChat(sid, tid = msgTid()) {
     headExtra: `<button type="button" class="btn btn-ghost btn-sm chat-back" data-chat-back>&larr; Back</button><button type="button" class="btn btn-ghost btn-sm" data-chat-record="${s.uid}">Record</button>`,
     empty: `No messages yet. Write to ${s.name.split(" ")[0]} — she sees it in her student portal.`,
     inboxUnread: !!row?.unreadStaff,
-    noMarkRead: ADMIN && tid === "teacher",   // the admin only looking: keep it unread for the teacher
-    onRead: () => { if (row) row.unreadStaff = false; renderInbox(); updateMsgDot(); bell && bell.refresh(); },
+    noMarkRead: ADMIN && tid === "teacher" && !isMine(s),   // the admin only looking at another teacher's chat: keep it unread for her
+    onRead: () => { if (row) row.unreadStaff = false; const b = bellInbox.find(x => x.sid === sid && x.tid === tid); if (b) b.unreadStaff = false; renderInbox(); updateMsgDot(); bell && bell.refresh(); },
     onSent: () => { setTimeout(loadInbox, 400); }
   });
   $("inbox").classList.add("open"); renderInbox();
@@ -2658,7 +2693,7 @@ $("wkGrid").addEventListener("click", e => {
   $("tab-week").classList.add("hidden"); $("tab-attendance").classList.remove("hidden"); renderAttendance();
 });
 
-loadStudents().then(() => { startBell(); renderToday(); return ADMIN && loadTeachers(); }).catch(e => { $("studentBody").innerHTML = `<tr><td colspan="9" class="empty">${esc(friendlyError(e))}</td></tr>`; });
+loadStudents().then(() => { startBell(); renderToday(); openFromLink(); return ADMIN && loadTeachers(); }).catch(e => { $("studentBody").innerHTML = `<tr><td colspan="9" class="empty">${esc(friendlyError(e))}</td></tr>`; });
 </script>
 </body>
 </html>

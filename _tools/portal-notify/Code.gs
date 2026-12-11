@@ -106,7 +106,7 @@ function collect_(since, until) {
       add(s.email, 'student', s.name, { kind: 'chat', who: c.tid === 'school' ? 'English Online Forum (the school)' : teacherTitle(s.teacher), text: c.lastText, link: SITE + '/eof-account.html#chatCard' });
     }
     if (c.lastByRole === 'student' && c.unreadStaff) {
-      const item = { kind: 'chat', who: s.name, text: c.lastText, link: SITE + '/eof-admin.html' };
+      const item = { kind: 'chat', who: s.name, text: c.lastText, link: SITE + '/eof-admin.html?chat=' + encodeURIComponent(c.sid) + '&t=' + (c.tid === 'school' ? 'school' : 'teacher') };   // opens that conversation
       if (c.tid === 'school') add(SCHOOL_EMAIL, 'school', 'English Online Forum', item);
       else add(isMashel_(s.teacher) ? MASHEL_EMAIL : (teacherEmail(s.teacher) || SCHOOL_EMAIL), 'teacher', s.teacher, item);   // no teacher email → the school
     }
@@ -120,7 +120,7 @@ function collect_(since, until) {
         add(s.email, 'student', s.name, { kind: f.type, who: f.byName || teacherTitle(s.teacher), title: f.title, text: f.body, points: f.points, link: SITE + '/eof-account.html#messages' });
       }
       if (f.type === 'reply' && f.readByTeacher === false) {
-        add(isMashel_(s.teacher) ? MASHEL_EMAIL : (teacherEmail(s.teacher) || SCHOOL_EMAIL), 'teacher', s.teacher, { kind: 'reply', who: s.name, title: f.title, text: f.body, link: SITE + '/eof-admin.html' });
+        add(isMashel_(s.teacher) ? MASHEL_EMAIL : (teacherEmail(s.teacher) || SCHOOL_EMAIL), 'teacher', s.teacher, { kind: 'reply', who: s.name, title: f.title, text: f.body, link: SITE + '/eof-admin.html?student=' + encodeURIComponent(s.id) + '&mt=' + (/^Re: Homework:/.test(String(f.title || '')) ? 'homework' : 'progress') });
       }
     });
   });
@@ -141,13 +141,14 @@ function render_(b) {
   let subject;
   if (b.role === 'student') subject = n === 1 && chats.length ? 'New message from ' + chats[0].who : n === 1 ? (LABEL[b.items[0].kind] || 'Update') + ' from ' + b.items[0].who : 'You have ' + n + ' new updates from English Online Forum';
   else subject = n === 1 ? (chats.length ? 'New message from ' : 'New reply from ') + b.items[0].who : n + ' new messages from your students';
-  const link = b.role === 'student' ? SITE + '/eof-account.html' : SITE + '/eof-admin.html';
+  const link = b.items.length === 1 && b.items[0].link ? b.items[0].link : (b.role === 'student' ? SITE + '/eof-account.html' : SITE + '/eof-admin.html');
   const rows = b.items.map(function (i) {
     return '<tr><td style="padding:12px 16px;border-top:1px solid #E6EBF5">' +
       '<div style="font-size:12px;color:#E0392C;font-weight:bold;letter-spacing:.5px;text-transform:uppercase">' + esc_(LABEL[i.kind] || 'Update') + (i.points ? ' &middot; +' + i.points + ' points' : '') + '</div>' +
       '<div style="font-weight:bold;color:#16264D;margin-top:2px">' + esc_(i.title || ('From ' + i.who)) + '</div>' +
       (i.title ? '<div style="font-size:13px;color:#6B7385">From ' + esc_(i.who) + '</div>' : '') +
       (i.text ? '<div style="margin-top:6px;color:#232B3D;white-space:pre-wrap">' + esc_(clip_(i.text, 300)) + '</div>' : '') +
+      (i.link && b.items.length > 1 ? '<div style="margin-top:6px"><a href="' + i.link + '" style="color:#E0392C;font-weight:bold;text-decoration:none">Open →</a></div>' : '') +
       '</td></tr>';
   }).join('');
   const html = '<div style="font-family:Arial,Helvetica,sans-serif;max-width:560px;color:#232B3D">' +

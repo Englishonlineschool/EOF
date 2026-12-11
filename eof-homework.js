@@ -5,7 +5,7 @@
 // students/{sid}/homework/{hid} = { title, instructions, due, file, teacher, setBy, setByName, setAt,
 //   status: "set" | "submitted" | "marked", submission: {text, file, at} | null,
 //   mark: {score, outOf, comment, byName, at} | null, readByStudent, readByTeacher }
-import { db, esc, isoDate, prettyDate, collection, doc, getDocs, setDoc, updateDoc, deleteDoc, serverTimestamp } from "./eof-portal.js?v=8";
+import { db, esc, isoDate, prettyDate, collection, doc, getDocs, setDoc, updateDoc, deleteDoc, serverTimestamp, query, where } from "./eof-portal.js?v=8";
 import { uploadFile, fileBlob, isDenied } from "./eof-chat.js?v=6";
 import { postReply } from "./eof-awards.js?v=6";
 
@@ -55,11 +55,16 @@ async function openFile(sid, btn) {
 // mountStaffHomework(el, { s, me: {uid, role, name}, byName, notify(s, item) → Promise<bool>, toast, onChange })
 export function mountStaffHomework(el, o) {
   const { s } = o;
-  let rows = [], off = false, busy = false;
+  let rows = [], off = false, busy = false, sent = [];
   const today = isoDate();
   async function load() {
     try { rows = await listHomework(s.uid); off = false; }
     catch (e) { if (isDenied(e)) off = true; else console.warn(e); rows = []; }
+    // Files the student sent in chat (photos, videos, documents) — homework often arrives this way
+    try {
+      const q = await getDocs(query(collection(db, "students", s.uid, "files"), where("thread", "==", "teacher")));
+      sent = q.docs.map(d => ({ id: d.id, ...d.data() })).filter(f => f.byRole === "student" && f.complete !== false).sort((a, b) => ms(b.at) - ms(a.at));
+    } catch (e) { sent = []; }
     paint();
     // Opening the tab counts as seeing new hand-ins
     rows.filter(h => h.status === "submitted" && h.readByTeacher === false).forEach(h => updateDoc(doc(hwCol(s.uid), h.id), { readByTeacher: true }).catch(() => { }));
@@ -78,7 +83,9 @@ export function mountStaffHomework(el, o) {
         <div class="err" id="hwErr"></div>
         <div class="modal-actions"><button class="btn btn-ghost btn-sm" type="button" data-hw-cancel>Cancel</button><button class="btn btn-primary btn-sm" type="button" data-hw-save>Set &amp; notify</button></div>
       </div>
-      <div class="hw-list">${rows.length ? rows.map(staffCard).join("") : `<p class="hint">No homework yet. Set some and ${esc(s.name.split(" ")[0])} will see it in her portal and get an email.</p>`}</div>`;
+      <div class="hw-list">${rows.length ? rows.map(staffCard).join("") : `<p class="hint">No homework set yet. Set some and ${esc(s.name.split(" ")[0])} will see it in her portal and get an email.</p>`}</div>
+      ${sent.length ? `<h3 style="font-size:17px;margin:22px 0 4px">Sent in chat</h3><p class="hint" style="margin:0 0 6px">Photos, videos and documents ${esc(s.name.split(" ")[0])} sent you in the chat, newest first.</p>
+      <div class="hw-list">${sent.map(f => `<div class="hw-card hw-chatfile"><div class="hw-top"><b>${esc(f.name)}</b><span class="hint" style="margin:0">${esc(f.at?.toMillis ? new Date(f.at.toMillis()).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "")}</span></div>${fileLink({ id: f.id, name: f.name, type: f.type, size: f.size })}</div>`).join("")}</div>` : ""}`;
   }
   function staffCard(h) {
     const st = hwState(h, today), sub = h.submission;

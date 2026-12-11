@@ -84,7 +84,7 @@ const forgot = document.getElementById("forgotBtn");
 let resetMode = false;
 
 async function goHome(user, fromForm) {
-  if (await isStaff(user)) { location.replace("eof-admin.html"); return true; }
+  if (await isStaff(user)) { let back = ""; try { back = sessionStorage.getItem("eofAfterLogin") || ""; sessionStorage.removeItem("eofAfterLogin"); } catch (e) { } location.replace("eof-admin.html" + (/^\?(chat|student)=[\w-]+(&[\w]+=[\w-]+)*$/.test(back) ? back : "")); return true; }
   if (!fromForm) return false;   // a student is signed in on this device: stay on this page
   await signOut(auth);
   err.innerHTML = 'This is not a teacher or admin account. Students please use the <a href="eof-login.html">Student Login</a>.';
