@@ -146,7 +146,8 @@
     <!-- Messages: chats with students (teacher: her students; admin: the school inbox) -->
     <section id="tab-messages" class="hidden">
       <div class="toolbar">
-        <select class="input admin-only" id="msgScope" style="max-width:230px" aria-label="Which conversations">
+        <select class="input admin-only" id="msgScope" style="max-width:270px" aria-label="Which conversations">
+          <option value="all">All conversations</option>
           <option value="mine">My students</option>
           <option value="school">School inbox</option>
           <option value="teacher">All students ↔ teachers</option>
@@ -1802,7 +1803,18 @@ let inboxItems = [], bellInbox = [], staffChat = null, chatKey = null, inboxToke
 // The admin is also the teacher of her/his own students: "mine" = teacher conversations of students whose
 // Teacher field is the admin's own name (e.g. Mashel Auma). Those count as the admin's own inbox.
 const msgScope = () => ADMIN ? $("msgScope").value : "teacher";
-const msgTid = () => msgScope() === "school" ? "school" : "teacher";
+const msgTid = () => msgScope() === "school" ? "school" : "teacher";   // thread for a NEW conversation started from this view
+const scopeTeacher = () => msgScope().startsWith("t:") ? msgScope().slice(2) : null;   // one teacher's conversations
+// Teachers appear in the scope picker as "Teacher: name" (admin only)
+function fillScopeTeachers() {
+  if (!ADMIN) return;
+  const sel = $("msgScope"), cur = sel.value;
+  [...sel.options].filter(o => o.value.startsWith("t:")).forEach(o => o.remove());
+  const names = [...new Set([...teachers.map(t => t.name), ...students.map(s => s.teacher)].filter(Boolean).map(n => String(n).trim()))]
+    .filter(n => normName(n) !== myTeacherName()).sort((a, b) => a.localeCompare(b));
+  names.forEach(n => sel.add(new Option("Teacher: " + n, "t:" + n)));
+  if ([...sel.options].some(o => o.value === cur)) sel.value = cur;
+}
 const normName = n => String(n || "").toLowerCase().replace(/^\s*(mr|mrs|ms|miss|dr)\.?\s+/, "").replace(/\s+/g, " ").trim();
 const myTeacherName = () => normName(TEACHER ? TEACHER.name : (teachers.find(t => t.role === "admin")?.name || "Mashel Auma"));
 const isMine = x => normName(x.teacher) === myTeacherName();
@@ -1820,42 +1832,56 @@ function updateMsgDot() {
   if (ADMIN) {   // unread counts in the scope picker
     const school = bellInbox.filter(x => x.unreadStaff && x.tid === "school").length, mine = bellInbox.filter(x => x.unreadStaff && x.tid === "teacher").length;
     const o = $("msgScope").options;
-    o[0].textContent = "My students" + (mine ? ` (${mine} new)` : ""); o[1].textContent = "School inbox" + (school ? ` (${school} new)` : "");
+    o[0].textContent = "All conversations" + (school + mine ? ` (${school + mine} new)` : "");
+    o[1].textContent = "My students" + (mine ? ` (${mine} new)` : ""); o[2].textContent = "School inbox" + (school ? ` (${school} new)` : "");
   }
 }
 // Open one conversation from anywhere (bell, Today page, email link)
 async function goToChat(sid, tid) {
-  if (ADMIN) { const s = students.find(x => x.uid === sid); $("msgScope").value = tid === "school" ? "school" : (s && isMine(s) ? "mine" : "teacher"); }
+  if (ADMIN) $("msgScope").value = "all";
   showTab("messages"); await loadInbox(); openStaffChat(sid, tid);
 }
 async function loadInbox() {
   let off = false, rows = [];
   const token = ++inboxToken, tid = msgTid(), scope = msgScope();
-  try { rows = await staffInbox({ admin: ADMIN, teacherName: TEACHER?.name, tid }); if (scope === "mine") rows = rows.filter(isMine); }
+  if (ADMIN) fillScopeTeachers();
+  try {
+    if (ADMIN && scope === "all") {   // everything: school inbox + every student ↔ teacher conversation, newest first
+      const [a, b] = await Promise.all([staffInbox({ admin: true, tid: "school" }), staffInbox({ admin: true, tid: "teacher" })]);
+      rows = [...a, ...b].sort((x, y) => (y.lastAt?.toMillis?.() || 0) - (x.lastAt?.toMillis?.() || 0));
+    } else {
+      rows = await staffInbox({ admin: ADMIN, teacherName: TEACHER?.name, tid });
+      if (scope === "mine") rows = rows.filter(isMine);
+      const t = scopeTeacher(); if (t) rows = rows.filter(x => normName(x.teacher) === normName(t));
+    }
+  }
   catch (e) { off = isDenied(e); }
   if (token !== inboxToken || scope !== msgScope()) return;   // a newer load (or another scope) won
   inboxItems = rows;
   $("msgSoon").classList.toggle("hidden", !off);
   // "Start a conversation" list: a teacher's own students; the admin can write to any current student
-  const pool = students.filter(s => TEACHER || (s.status || "active") !== "left").filter(s => msgTid() === "school" || (msgScope() === "mine" ? isMine(s) : s.teacher)).sort((a, b) => String(a.name).localeCompare(String(b.name)));
+  const pool = students.filter(s => TEACHER || (s.status || "active") !== "left").filter(s => msgTid() === "school" || msgScope() === "all" || (msgScope() === "mine" ? isMine(s) : scopeTeacher() ? normName(s.teacher) === normName(scopeTeacher()) : s.teacher)).sort((a, b) => String(a.name).localeCompare(String(b.name)));
   $("msgNew").innerHTML = `<option value="">✉️ New message to…</option>` + pool.map(s => `<option value="${s.uid}">${esc(s.name)}${!s.authUid ? " (no login yet)" : ""}</option>`).join("");
   $("msgHint").textContent = TEACHER ? "Messages with your students. Students can send photos, videos and documents (up to 15 MB); so can you. Click a photo or file to open it."
+    : msgScope() === "all" ? "Every conversation: the school inbox and all students ↔ teachers (yours and other teachers'), newest first. Opening another teacher's chat doesn't mark it read for her."
+    : scopeTeacher() ? `${scopeTeacher()}'s conversations with her/his students. You can reply too; your name is shown.`
     : msgScope() === "mine" ? "Messages from your own students (you are their teacher). Homework they send here also appears in their record → Homework tab."
     : msgTid() === "school" ? "Messages students send to the school. Only the admin sees these — teachers don't." : "Every student ↔ teacher conversation, for the admin's overview. You can reply too; your name is shown.";
   renderInbox();
 }
 function renderInbox() {
   const tid = msgTid();
-  $("inboxList").innerHTML = inboxItems.length ? inboxItems.map(x => `<button type="button" class="inbox-item${x.unreadStaff ? " unread" : ""}${chatKey === x.sid + "_" + tid ? " sel" : ""}" data-chat="${esc(x.sid)}">
-      <div class="ii-main"><b>${esc(x.studentName || students.find(s => s.uid === x.sid)?.name || "Student")}</b><small>${x.lastByRole === "staff" ? "You: " : ""}${esc(x.lastText || "")}</small>${ADMIN && tid === "teacher" ? `<small>with ${esc(x.teacher || "—")}</small>` : ""}</div>
-      <span class="ii-when">${esc(whenShort(x.lastAt))}</span></button>`).join("")
+  const who = x => x.lastByRole !== "staff" ? "" : x.tid === "school" || (ADMIN && isMine(x)) ? "You: " : (x.teacher ? normName(x.teacher).split(" ")[0].replace(/^./, c => c.toUpperCase()) + ": " : "Teacher: ");
+  $("inboxList").innerHTML = inboxItems.length ? inboxItems.map(x => { const t = x.tid || tid; return `<button type="button" class="inbox-item${x.unreadStaff ? " unread" : ""}${chatKey === x.sid + "_" + t ? " sel" : ""}" data-chat="${esc(x.sid)}" data-tid="${esc(t)}">
+      <div class="ii-main"><b>${esc(x.studentName || students.find(s => s.uid === x.sid)?.name || "Student")}</b><small>${who(x)}${esc(x.lastText || "")}</small>${ADMIN ? `<small>${t === "school" ? "School inbox" : "with " + esc(x.teacher || "—")}</small>` : ""}</div>
+      <span class="ii-when">${esc(whenShort(x.lastAt))}</span></button>`; }).join("")
     : `<div class="inbox-empty">No conversations yet.${tid === "school" ? " When a student writes to the school, it appears here." : " When a student writes, it appears here — or start one above."}</div>`;
 }
 function openStaffChat(sid, tid = msgTid()) {
   const s = students.find(x => x.uid === sid); if (!s) { toast("This student isn't in your list.", "bad"); return; }
   chatKey = sid + "_" + tid; staffChat && staffChat.destroy();
   $("inboxPane").innerHTML = `<div id="staffChatBox"></div>`;
-  const row = inboxItems.find(x => x.sid === sid);
+  const row = inboxItems.find(x => x.sid === sid && (x.tid || tid) === tid);
   staffChat = mountChat($("staffChatBox"), {
     s, tid, me: { uid: me.uid, role: ADMIN ? "admin" : "teacher", name: ADMIN ? `${author().name} (school)` : author().name },
     title: s.name, subtitle: [tid === "school" ? "Writing to the school" : `Teacher: ${s.teacher || "—"}`, s.level, [s.city, s.country].filter(Boolean).join(", ")].filter(Boolean).join(" · ") + (!s.authUid ? " · no portal login yet" : ""),
@@ -1868,7 +1894,7 @@ function openStaffChat(sid, tid = msgTid()) {
   });
   $("inbox").classList.add("open"); renderInbox();
 }
-$("inboxList").addEventListener("click", e => { const b = e.target.closest("[data-chat]"); if (b) openStaffChat(b.dataset.chat); });
+$("inboxList").addEventListener("click", e => { const b = e.target.closest("[data-chat]"); if (b) openStaffChat(b.dataset.chat, b.dataset.tid || msgTid()); });
 $("inboxPane").addEventListener("click", e => {
   if (e.target.closest("[data-chat-back]")) { $("inbox").classList.remove("open"); return; }
   const r = e.target.closest("[data-chat-record]"); if (r) openModal(students.find(s => s.uid === r.dataset.chatRecord));
