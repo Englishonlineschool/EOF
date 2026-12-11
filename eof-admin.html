@@ -277,7 +277,7 @@
       <h3 class="form-sec">Lesson package</h3>
       <div class="grid-2">
         <div class="field"><label for="fPkgLessons">Lessons bought</label><input class="input" id="fPkgLessons" type="number" min="1" max="500" step="1" placeholder="e.g. 10"><div class="hint">Leave empty if the student has no package.</div></div>
-        <div class="field"><label for="fPkgBefore">Lessons already used</label><input class="input" id="fPkgBefore" type="number" min="0" max="500" step="1" placeholder="0"><div class="hint">Lessons of this package already taught (before attendance was marked here).</div></div>
+        <div class="field"><label for="fPkgBefore">Lessons used so far</label><input class="input" id="fPkgBefore" type="number" min="0" max="500" step="1" placeholder="0"><div class="hint">The real total used of this package up to now — lessons already marked Present are included, not added again.</div></div>
         <div class="field"><label for="fPkgStart">Count lessons from</label><input class="input" id="fPkgStart" type="date"><div class="hint">Lessons marked Present from this date are added (a double lesson = 2).</div></div>
       </div>
       <label class="check-line" style="margin:8px 0 8px"><input type="checkbox" id="fPkgAbsent"> Absences also use up a lesson</label>
@@ -622,15 +622,24 @@ function renderStudents() {
 }
 // ---------- Lesson package (lessons bought) ----------
 const pkgOf = s => packageUsage(s.package, attDocs[s.uid], slotsOf(s));
-let pkgHistory = [], pkgCleared = false;
+let pkgHistory = [], pkgCleared = false, pkgDirty = false;
+// "Lessons used so far" is the TOTAL used. Lessons already marked in Attendance (from the start date) are part of it,
+// so only the rest is stored as usedBefore — otherwise they were counted twice (Asenat: 5 typed + 2 marked = 7).
+const pkgMarked = pk => (editing && pk) ? (packageUsage({ ...pk, usedBefore: 0 }, attDocs[editing.uid], slotsOf(editing))?.used || 0) : 0;
 const formPkg = () => {
   const pl = Math.round(+$("fPkgLessons").value || 0); if (!(pl > 0)) return null;
-  return { lessons: pl, start: $("fPkgStart").value || isoDate(), countAbsent: $("fPkgAbsent").checked, usedBefore: Math.max(0, Math.round(+$("fPkgBefore").value || 0)) };
+  const pk = { lessons: pl, start: $("fPkgStart").value || isoDate(), countAbsent: $("fPkgAbsent").checked, usedBefore: 0 };
+  const raw = $("fPkgBefore").value.trim();
+  if (!pkgDirty && editing?.package && !pkgCleared) pk.usedBefore = Math.max(0, Math.round(+(editing.package.usedBefore || 0)));   // untouched: keep as stored
+  else if (raw !== "") pk.usedBefore = Math.max(0, Math.round(+raw || 0) - pkgMarked(pk));
+  return pk;
 };
 function showPkgUsage() {
   const pk = formPkg(), hasCur = !!(editing && editing.package && !pkgCleared);
   const u = editing && pk ? packageUsage(pk, attDocs[editing.uid], slotsOf(editing)) : null;
-  $("fPkgUsage").innerHTML = u ? packagePass(u) : (pk ? "Lessons are counted once attendance is marked." : "No package yet. Type the number of lessons bought to start one.");
+  const typed = $("fPkgBefore").value.trim(), marked = pkgMarked(pk);
+  const warn = pk && typed !== "" && +typed < marked ? `<p class="hint" style="color:var(--red-dark);margin:0 0 6px">Attendance already shows ${marked} lesson${marked === 1 ? "" : "s"} from ${esc(prettyDate(pk.start))}. To count fewer, move “Count lessons from” to a later date.</p>` : "";
+  $("fPkgUsage").innerHTML = warn + (u ? packagePass(u) : (pk ? "Lessons are counted once attendance is marked." : "No package yet. Type the number of lessons bought to start one."));
   $("fPkgNew").classList.toggle("hidden", !hasCur);
   $("fPkgClear").classList.toggle("hidden", !pk && !hasCur);
   $("fPkgActHint").classList.toggle("hidden", !pk && !hasCur);
@@ -638,8 +647,8 @@ function showPkgUsage() {
   $("fPkgTotal").innerHTML = editing ? `Total lessons at EOF (all time): <b>${totalLessons({ ...editing, package: pk, packageHistory: pkgHistory }, attDocs[editing.uid], slotsOf(editing))}</b>` : "";
   $("fPkgHistory").innerHTML = pkgHistory.length ? "Earlier packages: " + pkgHistory.map(h => `${esc(prettyDate(h.start))} – ${esc(prettyDate(h.closedOn))}: ${h.used}/${h.lessons}`).join(" · ") : "";
 }
-["fPkgLessons", "fPkgStart", "fPkgAbsent", "fPkgBefore"].forEach(id => $(id).addEventListener("input", showPkgUsage));
-$("fPkgAbsent").addEventListener("change", showPkgUsage);
+["fPkgLessons", "fPkgStart", "fPkgAbsent", "fPkgBefore"].forEach(id => $(id).addEventListener("input", () => { if (id !== "fPkgLessons") pkgDirty = true; showPkgUsage(); }));
+$("fPkgAbsent").addEventListener("change", () => { pkgDirty = true; showPkgUsage(); });
 $("fPkgNew").addEventListener("click", () => {
   const cur = editing?.package; if (!cur || pkgCleared) return;
   const u = packageUsage(cur, attDocs[editing.uid], slotsOf(editing));
@@ -886,11 +895,11 @@ function openModal(s) {
   $("fEmail").disabled = !!s?.authUid;
   $("fNotify").checked = s?.emailNotify !== false;
   $("fRemind").checked = s?.remindEmail !== false;
-  pkgHistory = (s?.packageHistory || []).slice(); pkgCleared = false;
+  pkgHistory = (s?.packageHistory || []).slice(); pkgCleared = false; pkgDirty = false;
   $("fPkgLessons").value = s?.package?.lessons || "";
   $("fPkgStart").value = s?.package?.start || (s ? "" : isoDate());
   $("fPkgAbsent").checked = !!s?.package?.countAbsent;
-  $("fPkgBefore").value = s?.package?.usedBefore || "";
+  { const u0 = s?.package ? packageUsage(s.package, attDocs[s.uid], slotsOf(s)) : null; $("fPkgBefore").value = u0 ? u0.used : ""; }   // shown as the total used so far
   delete $("fPkgClear").dataset.armed;
   showPkgUsage();
   $("emailHint").textContent = s?.authUid ? "This is the student's login email." : (s ? "No login yet. Add their email and save to send them a password-setup email." : "Leave empty if you don't have it yet. Adding it later switches on their login.");
