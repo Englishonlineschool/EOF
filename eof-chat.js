@@ -75,6 +75,24 @@ async function shrinkImage(file) {
     return new File([blob], file.name.replace(/\.[a-z0-9]+$/i, "") + ".jpg", { type: "image/jpeg" });
   } catch (e) { return file; }
 }
+// ---------- React button (one button → small emoji picker), used in chat and homework ----------
+export const REACTIONS = ["❤️", "👏", "👍", "🌟", "🔥", "😂", "😮"];
+// attr: the data-attribute each emoji button carries (its value is the emoji; "" = remove)
+export function reactButton(cur, attr, opts = {}) {
+  return `<span class="rx-wrap${opts.small ? " sm" : ""}"><button type="button" class="rx-btn${cur ? " has" : ""}" data-rx-open aria-haspopup="true" aria-expanded="false" title="${cur ? "Change reaction" : "React"}">${cur ? `<span class="rx-cur">${cur}</span>` : `<span class="rx-ic">☺︎</span>${opts.small ? "" : " React"}`}</button>
+    <span class="rx-pop" role="menu" hidden>${REACTIONS.map(r => `<button type="button" role="menuitem" class="rx-em${cur === r ? " on" : ""}" ${attr}="${r}" title="${r}">${r}</button>`).join("")}${cur ? `<button type="button" role="menuitem" class="rx-rm" ${attr}="" title="Remove">✕</button>` : ""}</span></span>`;
+}
+if (!window.__eofRxPicker) {   // open / close pickers anywhere on the page
+  window.__eofRxPicker = true;
+  document.addEventListener("click", e => {
+    const open = e.target.closest("[data-rx-open]");
+    document.querySelectorAll(".rx-pop:not([hidden])").forEach(p => { if (!open || p.parentElement !== open.parentElement) { p.hidden = true; p.parentElement.querySelector("[data-rx-open]")?.setAttribute("aria-expanded", "false"); } });
+    if (open) { const pop = open.parentElement.querySelector(".rx-pop"); pop.hidden = !pop.hidden; open.setAttribute("aria-expanded", String(!pop.hidden)); }
+    else if (e.target.closest(".rx-pop button")) { const pop = e.target.closest(".rx-pop"); setTimeout(() => { pop.hidden = true; }, 0); }
+  }, true);
+  document.addEventListener("keydown", e => { if (e.key === "Escape") document.querySelectorAll(".rx-pop:not([hidden])").forEach(p => p.hidden = true); });
+}
+
 // Big phone videos are re-recorded in the browser at about 640 px and a low bit rate, so a video of up to
 // 3 minutes fits under 15 MB. It plays (silently) in the background in real time — a 1-minute video takes ~1 minute.
 const isVideo = f => /^video\//.test(f.type) || /\.(mp4|mov|m4v|webm|3gp)$/i.test(f.name || "");
@@ -196,9 +214,13 @@ export function mountChat(el, o) {
       const t = ms(m.at), day = dayLabel(t), mine = side === "student" ? m.byRole === "student" : m.byRole !== "student";
       const sep = day !== last ? `<div class="chat-day"><span>${esc(day)}</span></div>` : ""; last = day;
       const f = m.file ? (isPhoto(m.file) ? `<button type="button" class="chat-img" data-file="${esc(m.file.id)}" aria-label="Open ${esc(m.file.name)}"><span>🖼️ Loading photo…</span></button>`
+        : isVideo(m.file) ? `<div class="chat-vid"><button type="button" class="chat-doc chat-play" data-play="${esc(m.file.id)}"><i>▶</i><span><b>${esc(m.file.name)}</b><small>${sizeTxt(m.file.size)} · Watch video</small></span></button></div>`
         : `<button type="button" class="chat-doc" data-file="${esc(m.file.id)}"><i>${fileIcon(m.file.type)}</i><span><b>${esc(m.file.name)}</b><small>${sizeTxt(m.file.size)} · Download</small></span></button>`) : "";
       const who = !mine && side === "staff" ? "" : !mine ? `<div class="chat-by">${esc(m.byName || "")}</div>` : (side === "staff" && m.byName && m.byName !== o.me.name ? `<div class="chat-by">${esc(m.byName)}</div>` : "");
-      return sep + `<div class="chat-row ${mine ? "me" : "them"}"><div class="chat-bub">${who}${f}${m.text ? `<div class="chat-txt">${esc(m.text)}</div>` : ""}<div class="chat-time">${new Date(t).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}${mine && side === "student" ? (m.readByStaff ? " · Seen" : "") : mine && side === "staff" ? (m.readByStudent ? " · Seen" : "") : ""}</div></div></div>`;
+      const myField = side === "student" ? "reactStudent" : "reactStaff";
+      const rx = [side === "student" ? m.reactStaff : m.reactStudent].filter(Boolean);   // the other side's reaction; mine is shown on my React button
+      const rxRow = `<div class="chat-rx">${rx.map(r => `<span class="chat-rx-chip">${r}</span>`).join("")}${reactButton(m[myField] || null, "data-msg-rx", { small: true })}</div>`;
+      return sep + `<div class="chat-row ${mine ? "me" : "them"}" data-mid="${esc(m.id)}"><div class="chat-bub">${who}${f}${m.text ? `<div class="chat-txt">${esc(m.text)}</div>` : ""}<div class="chat-time">${new Date(t).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}${mine && side === "student" ? (m.readByStaff ? " · Seen" : "") : mine && side === "staff" ? (m.readByStudent ? " · Seen" : "") : ""}</div></div>${rxRow}</div>`;
     }).join("");
     box.querySelectorAll(".chat-img").forEach(async b => {
       const f = msgs.find(m => m.file?.id === b.dataset.file)?.file; if (!f) return;
@@ -209,6 +231,22 @@ export function mountChat(el, o) {
     render.done = true;
   }
   box.addEventListener("click", async e => {
+    const rb = e.target.closest("[data-msg-rx]");
+    if (rb) {
+      const mid = rb.closest("[data-mid]")?.dataset.mid, field = side === "student" ? "reactStudent" : "reactStaff";
+      if (!mid) return;
+      try { await updateDoc(doc(msgCol(o.s.uid, o.tid), mid), { [field]: rb.dataset.msgRx || null }); }
+      catch (ex) { setStatus(isDenied(ex) ? "Reactions are being switched on — please try again a little later." : "Couldn't save the reaction. Please try again.", true); }
+      return;
+    }
+    const pv = e.target.closest("[data-play]");
+    if (pv) {
+      const f = msgs.find(m => m.file?.id === pv.dataset.play)?.file; if (!f) return;
+      pv.disabled = true; pv.querySelector("small").textContent = "Loading video…";
+      try { const url = await fileBlob(o.s.uid, f); pv.parentElement.innerHTML = `<video class="chat-player" controls playsinline preload="metadata" src="${url}"></video><a class="chat-dl" href="${url}" download="${esc(f.name)}">Download (${sizeTxt(f.size)})</a>`; }
+      catch (ex) { pv.disabled = false; pv.querySelector("small").textContent = "Couldn't load — tap to try again"; }
+      return;
+    }
     const b = e.target.closest("[data-file]"); if (!b) return;
     const f = msgs.find(m => m.file?.id === b.dataset.file)?.file; if (!f) return;
     try {

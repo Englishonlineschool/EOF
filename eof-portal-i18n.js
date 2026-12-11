@@ -77,6 +77,8 @@ const T = {
     "📎 Attach a photo, video or file": "📎 Fotoğraf, video veya dosya ekle", "Write your answer here, or paste a link (optional if you attach a file)": "Cevabınızı buraya yazın veya bir bağlantı yapıştırın (dosya eklerseniz isteğe bağlı)",
     "Please keep this page open while your video is prepared.": "Videonuz hazırlanırken lütfen bu sayfayı açık tutun.",
     "▶ Watch video": "▶ Videoyu izle", "Loading video…": "Video yükleniyor…",
+    "Sent to my teacher in chat": "Sohbette öğretmenime gönderdiklerim", "Your teacher's feedback": "Öğretmeninizin geri bildirimi",
+    "React": "Tepki ver", "Change reaction": "Tepkiyi değiştir", "Remove": "Kaldır",
     "Show fewer": "Daha az göster", "Language is Freedom": "Language is Freedom"
   },
   ru: {
@@ -142,6 +144,8 @@ const T = {
     "📎 Attach a photo, video or file": "📎 Прикрепить фото, видео или файл", "Write your answer here, or paste a link (optional if you attach a file)": "Напишите ответ или вставьте ссылку (можно не писать, если прикрепили файл)",
     "Please keep this page open while your video is prepared.": "Пожалуйста, не закрывайте страницу, пока видео готовится.",
     "▶ Watch video": "▶ Смотреть видео", "Loading video…": "Загрузка видео…",
+    "Sent to my teacher in chat": "Отправлено преподавателю в чате", "Your teacher's feedback": "Отзыв преподавателя",
+    "React": "Реакция", "Change reaction": "Изменить реакцию", "Remove": "Убрать",
     "Show fewer": "Показать меньше", "Language is Freedom": "Language is Freedom"
   }
 };
@@ -190,7 +194,7 @@ const P = {
     [/^Ranks: (.+)$/, m => `Rütbeler: ${m[1]}`],
     [/^Show all (\d+) lessons$/, m => `${m[1]} dersin tümünü göster`],
     [/^(.+) · (Mr\.|Ms\.|Mrs\.) (.+) · (.+)$/, m => `${T.tr[m[1]] || m[1]} · ${m[2]} ${m[3]} · ${replDates(m[4])}`],
-    [/^Download \((.+)\)$/, m => `İndir (${m[1]})`], [/^▶ Watch video (.+)$/, m => `▶ Videoyu izle ${m[1]}`],
+    [/^Download \((.+)\)$/, m => `İndir (${m[1]})`], [/^▶ Watch video (.+)$/, m => `▶ Videoyu izle ${m[1]}`], [/^from (.+)$/, m => `${m[1]} tarafından`], [/^(.+) · Watch video$/, m => `${m[1]} · Videoyu izle`], [/^Feedback on your (video|photo|recording|file): (.+)$/, m => `${{video:'Videonuz',photo:'Fotoğrafınız',recording:'Ses kaydınız',file:'Dosyanız'}[m[1]]} hakkında geri bildirim: ${m[2]}`],
     [/^You have (\d+) homework tasks to do or check\.$/, m => `Yapmanız veya kontrol etmeniz gereken ${m[1]} ödev var.`],
     [/^Due (.+)$/, m => `Teslim: ${replDates(m[1])}`]
   ],
@@ -208,7 +212,7 @@ const P = {
     [/^Ranks: (.+)$/, m => `Ранги: ${m[1]}`],
     [/^Show all (\d+) lessons$/, m => `Показать все занятия (${m[1]})`],
     [/^(.+) · (Mr\.|Ms\.|Mrs\.) (.+) · (.+)$/, m => `${T.ru[m[1]] || m[1]} · ${m[2]} ${m[3]} · ${replDates(m[4])}`],
-    [/^Download \((.+)\)$/, m => `Скачать (${m[1]})`], [/^▶ Watch video (.+)$/, m => `▶ Смотреть видео ${m[1]}`],
+    [/^Download \((.+)\)$/, m => `Скачать (${m[1]})`], [/^▶ Watch video (.+)$/, m => `▶ Смотреть видео ${m[1]}`], [/^from (.+)$/, m => `от: ${m[1]}`], [/^(.+) · Watch video$/, m => `${m[1]} · Смотреть видео`], [/^Feedback on your (video|photo|recording|file): (.+)$/, m => `Отзыв на ${{video:'ваше видео',photo:'ваше фото',recording:'вашу запись',file:'ваш файл'}[m[1]]}: ${m[2]}`],
     [/^You have (\d+) homework tasks to do or check\.$/, m => `Домашних заданий: ${m[1]}.`],
     [/^Due (.+)$/, m => `Срок: ${replDates(m[1])}`]
   ]

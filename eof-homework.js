@@ -5,11 +5,34 @@
 // students/{sid}/homework/{hid} = { title, instructions, due, file, teacher, setBy, setByName, setAt,
 //   status: "set" | "submitted" | "marked", submission: {text, file, at} | null,
 //   mark: {score, outOf, comment, byName, at} | null, readByStudent, readByTeacher }
-import { db, esc, isoDate, prettyDate, collection, doc, getDocs, setDoc, updateDoc, deleteDoc, serverTimestamp, query, where } from "./eof-portal.js?v=8";
-import { uploadFile, fileBlob, isDenied } from "./eof-chat.js?v=6";
+import { db, esc, isoDate, prettyDate, collection, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, serverTimestamp, query, where } from "./eof-portal.js?v=8";
+import { uploadFile, fileBlob, isDenied, reactButton } from "./eof-chat.js?v=7";
 import { postReply } from "./eof-awards.js?v=6";
 
 export const hwCol = sid => collection(db, "students", sid, "homework");
+
+// ---------- Teacher feedback on a file the student sent in chat (like, mark, comment) ----------
+// Saved as ONE feed item per file: students/{sid}/feed/file_<fileId>, type "comment", so the student gets
+// the bell + email and sees it in "Messages from my teacher". Teachers may create (not edit) feed items,
+// so a change replaces the item (delete + create).
+const fbRef = (sid, fid) => doc(db, "students", sid, "feed", "file_" + fid);
+const kindOf = f => isVid(f) ? "video" : /^image\//.test(f.type || "") ? "photo" : /^audio\//.test(f.type || "") ? "recording" : "file";
+async function saveFileFeedback(s, f, fb, who) {
+  const ref = fbRef(s.uid, f.id), kind = kindOf(f);
+  const score = String(fb.mark?.score ?? "").trim(), outOf = String(fb.mark?.outOf ?? "").trim(), comment = String(fb.comment || "").trim();
+  const body = [fb.reaction || "", score ? `Score: ${score}${outOf ? " / " + outOf : ""}` : "", comment].filter(Boolean).join("\n");
+  const old = await getDoc(ref).catch(() => null);
+  if (old && old.exists()) await deleteDoc(ref);
+  if (!fb.reaction && !score && !comment) return null;   // everything cleared → no feedback item
+  const data = { type: "comment", title: `Feedback on your ${kind}: ${f.name}`, body, points: 0, badge: null, unit: null, stop: null, ref: "file:" + f.id, replyTo: null,
+    date: isoDate(), teacher: s.teacher || "", sid: s.uid, studentName: s.name || "", by: who.email || who.uid || "", byName: who.name || "", byRole: who.role || "teacher",
+    at: serverTimestamp(), readByStudent: false, readByTeacher: true,
+    fileId: f.id, fileName: f.name, reaction: fb.reaction || null, mark: score ? { score, outOf } : null, comment };
+  await setDoc(ref, data);
+  return data;
+}
+const reactBar = (cur, attr) => `<div class="hw-react">${reactButton(cur, attr)}</div>`;
+const fbView = fb => !fb ? "" : `<div class="hw-mark hw-fb">${fb.reaction ? `<span class="hw-fb-rx">${fb.reaction}</span>` : ""}${fb.mark ? `<b>${esc(fb.mark.score)}${fb.mark.outOf ? " / " + esc(fb.mark.outOf) : ""}</b>` : ""}${fb.comment ? `<div class="hw-comment">${esc(fb.comment)}</div>` : ""}<div class="hint" style="margin:4px 0 0">${esc(fb.byName || "")}</div></div>`;
 const ms = t => t?.toMillis ? t.toMillis() : 0;
 const addDays = (iso, n) => { const [y, m, d] = iso.split("-").map(Number); const x = new Date(Date.UTC(y, m - 1, d + n)); return x.toISOString().slice(0, 10); };
 const sizeTxt = n => n > 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(n / 1024)) + " KB";
@@ -64,6 +87,8 @@ export function mountStaffHomework(el, o) {
     try {
       const q = await getDocs(query(collection(db, "students", s.uid, "files"), where("thread", "==", "teacher")));
       sent = q.docs.map(d => ({ id: d.id, ...d.data() })).filter(f => f.byRole === "student" && f.complete !== false).sort((a, b) => ms(b.at) - ms(a.at));
+      const fbs = await Promise.all(sent.map(f => getDoc(fbRef(s.uid, f.id)).then(d => d.exists() ? d.data() : null).catch(() => null)));
+      sent.forEach((f, i) => { f.fb = fbs[i]; });
     } catch (e) { sent = []; }
     paint();
     // Opening the tab counts as seeing new hand-ins
@@ -85,7 +110,28 @@ export function mountStaffHomework(el, o) {
       </div>
       <div class="hw-list">${rows.length ? rows.map(staffCard).join("") : `<p class="hint">No homework set yet. Set some and ${esc(s.name.split(" ")[0])} will see it in her portal and get an email.</p>`}</div>
       ${sent.length ? `<h3 style="font-size:17px;margin:22px 0 4px">Sent in chat</h3><p class="hint" style="margin:0 0 6px">Photos, videos and documents ${esc(s.name.split(" ")[0])} sent you in the chat, newest first.</p>
-      <div class="hw-list">${sent.map(f => `<div class="hw-card hw-chatfile"><div class="hw-top"><b>${esc(f.name)}</b><span class="hint" style="margin:0">${esc(f.at?.toMillis ? new Date(f.at.toMillis()).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "")}</span></div>${fileLink({ id: f.id, name: f.name, type: f.type, size: f.size })}</div>`).join("")}</div>` : ""}`;
+      <div class="hw-list">${sent.map(sentCard).join("")}</div>` : ""}`;
+  }
+  function sentCard(f) {
+    const fb = f.fb;
+    return `<div class="hw-card hw-chatfile" data-sent="${esc(f.id)}"><div class="hw-top"><b>${esc(f.name)}</b><span class="hint" style="margin:0">${esc(f.at?.toMillis ? new Date(f.at.toMillis()).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "")}</span></div>
+      ${fileLink({ id: f.id, name: f.name, type: f.type, size: f.size })}
+      ${reactBar(fb?.reaction, "data-sent-rx")}
+      ${fb && (fb.mark || fb.comment) ? fbView({ ...fb, reaction: null }) : ""}
+      <div class="hw-mark-form hidden">
+        <div class="inline-form"><div class="field"><label>Score <span class="hint" style="display:inline">(optional)</span></label><input class="input" data-sent-score maxlength="6" value="${esc(fb?.mark?.score ?? "")}"></div>
+        <div class="field"><label>Out of</label><input class="input" data-sent-outof maxlength="6" value="${esc(fb?.mark?.outOf ?? "10")}"></div></div>
+        <div class="field"><label>Comment</label><textarea class="input" rows="2" maxlength="800" data-sent-comment placeholder="Lovely fluency! Watch “I have to” vs “I must”.">${esc(fb?.comment || "")}</textarea></div>
+        <div class="modal-actions"><button class="btn btn-ghost btn-sm" type="button" data-sent-cancel>Cancel</button><button class="btn btn-primary btn-sm" type="button" data-sent-save>Save &amp; notify</button></div>
+      </div>
+      <div class="hw-actions"><button class="btn btn-ghost btn-sm" type="button" data-sent-mark>${fb && (fb.mark || fb.comment) ? "Change mark / comment" : "Mark / comment"}</button></div>
+    </div>`;
+  }
+  async function saveSent(f, patch) {
+    const cur = { reaction: f.fb?.reaction || null, mark: f.fb?.mark || null, comment: f.fb?.comment || "" };
+    f.fb = await saveFileFeedback(s, f, { ...cur, ...patch }, { ...o.me, email: o.me.email });
+    const box = el.querySelector(`[data-sent="${CSS.escape(f.id)}"]`); if (box) box.outerHTML = sentCard(f);
+    o.onChange && o.onChange();
   }
   function staffCard(h) {
     const st = hwState(h, today), sub = h.submission;
@@ -94,6 +140,7 @@ export function mountStaffHomework(el, o) {
       <div class="hw-meta">Due ${esc(prettyDate(h.due))} · set by ${esc(h.setByName || "")}</div>
       ${h.instructions ? `<div class="hw-text">${esc(h.instructions)}</div>` : ""}${fileLink(h.file)}
       ${sub ? `<div class="hw-sub"><div class="hw-sub-h">Handed in${sub.at?.toMillis ? " · " + esc(new Date(sub.at.toMillis()).toLocaleDateString("en-GB", { day: "numeric", month: "short" })) : ""}</div>${sub.text ? `<div class="hw-text">${esc(sub.text)}</div>` : ""}${fileLink(sub.file)}</div>` : ""}
+      ${sub ? reactBar(h.reaction, "data-hw-rx") : ""}
       ${h.mark ? `<div class="hw-mark">${markTxt(h.mark)}</div>` : ""}
       <div class="hw-mark-form hidden">
         <div class="inline-form"><div class="field"><label>Score <span class="hint" style="display:inline">(optional)</span></label><input class="input" data-hw-score maxlength="6" value="${esc(h.mark?.score ?? "")}"></div>
@@ -124,8 +171,32 @@ export function mountStaffHomework(el, o) {
       } catch (ex) { err.textContent = ex.code === "too-big" ? ex.message : isDenied(ex) ? "Homework isn't switched on yet (database rules)." : "Couldn't save. Please try again."; btn.disabled = false; btn.textContent = "Set & notify"; }
       busy = false; return;
     }
+    const sc = e.target.closest("[data-sent]");
+    if (sc) {
+      const f = sent.find(x => x.id === sc.dataset.sent); if (!f) return;
+      const rx = e.target.closest("[data-sent-rx]");
+      try {
+        if (rx) { const r = rx.dataset.sentRx || null; await saveSent(f, { reaction: r }); o.toast(f.fb?.reaction ? `${f.fb.reaction} sent to ${s.name.split(" ")[0]}` : "Reaction removed"); return; }
+        if (e.target.closest("[data-sent-mark]")) { sc.querySelector(".hw-mark-form").classList.remove("hidden"); sc.querySelector("[data-sent-comment]").focus(); return; }
+        if (e.target.closest("[data-sent-cancel]")) { sc.querySelector(".hw-mark-form").classList.add("hidden"); return; }
+        if (e.target.closest("[data-sent-save]")) {
+          const mark = { score: sc.querySelector("[data-sent-score]").value.trim(), outOf: sc.querySelector("[data-sent-outof]").value.trim() };
+          const comment = sc.querySelector("[data-sent-comment]").value.trim();
+          if (!mark.score && !comment && !f.fb?.reaction) { o.toast("Add a score or a comment.", "bad"); return; }
+          await saveSent(f, { mark: mark.score ? mark : null, comment }); o.toast(`Feedback sent to ${s.name.split(" ")[0]}`); return;
+        }
+      } catch (ex) { console.warn(ex); o.toast(isDenied(ex) ? "You can't give feedback on this file." : "Couldn't save. Please try again.", "bad"); }
+      return;
+    }
     const card = e.target.closest("[data-hw]"); if (!card) return;
     const h = rows.find(x => x.id === card.dataset.hw); if (!h) return;
+    const hrx = e.target.closest("[data-hw-rx]");
+    if (hrx) {
+      const next = hrx.dataset.hwRx || null;
+      try { await updateDoc(doc(hwCol(s.uid), h.id), { reaction: next, reactionBy: o.byName, readByStudent: false }); h.reaction = next; card.querySelector(".hw-react").outerHTML = reactBar(next, "data-hw-rx"); o.toast(next ? `${next} sent to ${s.name.split(" ")[0]}` : "Reaction removed"); }
+      catch (ex) { o.toast("Couldn't save. Please try again.", "bad"); }
+      return;
+    }
     if (e.target.closest("[data-hw-mark]")) { card.querySelector(".hw-mark-form").classList.remove("hidden"); return; }
     if (e.target.closest("[data-hw-mark-cancel]")) { card.querySelector(".hw-mark-form").classList.add("hidden"); return; }
     if (e.target.closest("[data-hw-mark-save]")) {
@@ -160,18 +231,26 @@ export async function toMark(students) {
 // mountStudentHomework(el, card, { s (student record with uid, name, teacher), me: {uid, role:"student", name}, user, toast })
 export function mountStudentHomework(el, card, o) {
   const { s } = o;
-  let rows = [];
+  let rows = [], sent = [];
   const today = isoDate();
   async function load() {
     try { rows = await listHomework(s.uid); } catch (e) { rows = []; }
-    card.classList.toggle("hidden", !rows.length);
+    // Her own photos/videos/files sent to her teacher in chat, with the teacher's feedback under each
+    try {
+      const q = await getDocs(query(collection(db, "students", s.uid, "files"), where("thread", "==", "teacher")));
+      sent = q.docs.map(d => ({ id: d.id, ...d.data() })).filter(f => f.byRole === "student" && f.complete !== false).sort((a, b) => ms(b.at) - ms(a.at)).slice(0, 10);
+      const fbs = await Promise.all(sent.map(f => getDoc(fbRef(s.uid, f.id)).then(d => d.exists() ? d.data() : null).catch(() => null)));
+      sent.forEach((f, i) => { f.fb = fbs[i]; });
+    } catch (e) { sent = []; }
+    card.classList.toggle("hidden", !rows.length && !sent.length);
     paint();
     rows.filter(h => h.readByStudent === false).forEach(h => updateDoc(doc(hwCol(s.uid), h.id), { readByStudent: true }).catch(() => { }));
   }
   function paint() {
     const open = rows.filter(h => h.status !== "marked").length;
     el.innerHTML = (open ? `<p class="hint" style="margin:0 0 10px">${open === 1 ? "You have 1 homework to do or check." : `You have ${open} homework tasks to do or check.`}</p>` : "") +
-      `<div class="hw-list">${rows.map(studentCard).join("")}</div>`;
+      `<div class="hw-list">${rows.map(studentCard).join("")}</div>` +
+      (sent.length ? `<h3 style="font-size:17px;margin:22px 0 4px">Sent to my teacher in chat</h3><div class="hw-list">${sent.map(f => `<div class="hw-card hw-chatfile"><div class="hw-top"><b data-no-i18n>${esc(f.name)}</b><span class="hint" style="margin:0">${esc(f.at?.toMillis ? new Date(f.at.toMillis()).toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : "")}</span></div>${fileLink({ id: f.id, name: f.name, type: f.type, size: f.size })}${f.fb ? `<div class="hw-sub-h" style="margin-top:10px">Your teacher's feedback</div>${fbView(f.fb)}` : ""}</div>`).join("")}</div>` : "");
   }
   function studentCard(h) {
     const st = hwState(h, today), sub = h.submission, canEdit = h.status !== "marked";
@@ -179,6 +258,7 @@ export function mountStudentHomework(el, card, o) {
       <div class="hw-top"><b data-no-i18n>${esc(h.title)}</b>${chip(st)}</div>
       <div class="hw-meta">Due ${esc(prettyDate(h.due))}</div>
       ${h.instructions ? `<div class="hw-text" data-no-i18n>${esc(h.instructions)}</div>` : ""}${fileLink(h.file)}
+      ${h.reaction ? `<div class="hw-fb-line"><span class="hw-fb-rx">${h.reaction}</span> <span class="hint" style="margin:0">from ${esc(h.reactionBy || "your teacher")}</span></div>` : ""}
       ${h.mark ? `<div class="hw-mark"><div class="hw-sub-h">Your teacher's mark</div><div data-no-i18n>${markTxt(h.mark)}</div></div>` : ""}
       ${sub ? `<div class="hw-sub"><div class="hw-sub-h">What you handed in</div>${sub.text ? `<div class="hw-text" data-no-i18n>${esc(sub.text)}</div>` : ""}${fileLink(sub.file)}${canEdit ? `<div class="hint" style="margin:6px 0 0">You can change it until your teacher marks it.</div>` : ""}</div>` : ""}
       ${canEdit ? `<div class="hw-hand ${sub ? "hidden" : ""}">
