@@ -3269,3 +3269,48 @@ button.portal-pill{border:0;cursor:pointer;font-family:inherit;}
 (function(){var m=document.getElementById("loginMenu"),b=document.getElementById("loginToggle");if(!m||!b)return;function set(o){m.classList.toggle("open",o);b.setAttribute("aria-expanded",o?"true":"false");}b.addEventListener("click",function(e){e.stopPropagation();set(!m.classList.contains("open"));});document.addEventListener("click",function(e){if(!m.contains(e.target))set(false);});document.addEventListener("keydown",function(e){if(e.key==="Escape")set(false);});})();
 </script>
 
+<!-- FESTIVE-SNOW START: homepage snowfall for the festive season (switches itself off from 1 Feb 2027) -->
+<script>
+(function(){
+  if (new Date() >= new Date(2027, 1, 1)) return;                       // ends after January
+  if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  var c = document.createElement('canvas');
+  c.id = 'eof-snow'; c.setAttribute('aria-hidden', 'true');
+  c.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:150';
+  document.body.appendChild(c);
+  var x = c.getContext('2d'), W, H, dpr, flakes = [];
+  function size(){
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = innerWidth; H = innerHeight;
+    c.width = W * dpr; c.height = H * dpr; x.setTransform(dpr, 0, 0, dpr, 0, 0);
+    var n = Math.round(Math.min(90, Math.max(30, W * H / 16000)));
+    while (flakes.length < n) flakes.push(make(true));
+    flakes.length = n;
+  }
+  function make(any){
+    var r = Math.random() * 2.8 + 1.6;
+    return { x: Math.random() * W, y: any ? Math.random() * H : -10, r: r,
+             vy: r * 0.32 + Math.random() * 0.35, ph: Math.random() * 6.28,
+             sw: Math.random() * 0.6 + 0.2, a: Math.random() * 0.35 + 0.55 };
+  }
+  var last = 0;
+  function tick(t){
+    var dt = Math.min((t - last) / 16.7 || 1, 3); last = t;
+    x.clearRect(0, 0, W, H);
+    for (var i = 0; i < flakes.length; i++){
+      var f = flakes[i];
+      f.y += f.vy * dt; f.ph += 0.01 * dt; f.x += Math.sin(f.ph) * f.sw * 0.5 * dt;
+      if (f.y > H + 10){ flakes[i] = make(false); continue; }
+      // soft navy rim keeps white flakes visible on the white page
+      x.beginPath(); x.arc(f.x, f.y, f.r + 0.9, 0, 6.283);
+      x.fillStyle = 'rgba(22,38,77,' + (0.26 * f.a) + ')'; x.fill();
+      x.beginPath(); x.arc(f.x, f.y, f.r, 0, 6.283);
+      x.fillStyle = 'rgba(255,255,255,' + f.a + ')'; x.fill();
+    }
+    requestAnimationFrame(tick);
+  }
+  addEventListener('resize', size);
+  size(); requestAnimationFrame(tick);
+})();
+</script>
+<!-- FESTIVE-SNOW END -->
