@@ -690,3 +690,11 @@ tr.row-moved td:not(:last-child){opacity:.55;}
 .chat-row.me .rx-pop{left:auto;right:0;}
 .chat-player{display:block;width:100%;max-width:340px;max-height:300px;border-radius:10px;background:#0D1836;}
 .chat-dl{display:inline-block;margin-top:4px;font-size:12px;}
+/* Teacher profile: change log (admin) and "not complete" marks */
+.tab-dot{display:inline-block;min-width:18px;height:18px;border-radius:999px;background:var(--red);color:#fff;font-size:11px;line-height:18px;text-align:center;padding:0 5px;margin-left:6px;}
+.tab-dot.hidden{display:none;}
+.pc-item{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px;font-size:13.5px;}
+.pc-item.new{background:#FFF7E8;border-color:#F2D9A6;}
+.pc-row{display:flex;flex-wrap:wrap;gap:4px 8px;padding:3px 0;white-space:pre-line;overflow-wrap:anywhere;}
+.pc-from{color:var(--muted);text-decoration:line-through;}
+.pc-to{font-weight:500;}

@@ -833,7 +833,32 @@ function hourlyJobs() {
   try {
     try { packageAlerts_(); } catch (e) { console.warn('package alerts: ' + e); }
     try { monthlyReports_(new Date()); } catch (e) { console.warn('monthly reports: ' + e); }
+    try { profileReminders_(new Date()); } catch (e) { console.warn('profile reminders: ' + e); }
   } finally { lock.releaseLock(); }
+}
+
+// "Please complete your profile" emails to new teachers (22 Dec 2026): one when the account is new and one reminder a week
+// later, only while something is still missing. Teachers added before 22 Dec 2026 are not emailed (they see it in the portal).
+const PROFILE_FROM = '2026-12-22T00:00:00+06:00';
+const PROFILE_NEED = [['photo', 'your photo'], ['teaches', 'what you teach'], ['phone', 'phone / WhatsApp'], ['tz', 'your city'], ['bio', 'a short introduction'],
+  ['education', 'education'], ['experience', 'teaching experience'], ['languages', 'languages you speak']];
+function profileReminders_(now) {
+  const props = PropertiesService.getScriptProperties();
+  list_('teachers').forEach(function (t) {
+    if (!t.email || t.active !== true || t.role === 'admin' || !t.createdAt || new Date(t.createdAt) < new Date(PROFILE_FROM)) return;
+    const missing = PROFILE_NEED.filter(function (f) { const v = t[f[0]]; return v == null || (Array.isArray(v) ? !v.length : !String(v).trim()); }).map(function (f) { return f[1]; });
+    if (!missing.length) return;
+    const key = 'profile:' + t.id, sent = JSON.parse(props.getProperty(key) || '[]');
+    if (sent.length >= 2 || (sent.length === 1 && now - new Date(sent[0]) < 7 * 86400000)) return;
+    const first = String(t.name || '').split(' ')[0] || 'there', link = SITE + '/eof-admin.html?profile=1';
+    const lead = sent.length ? 'A small reminder: your teacher profile isn’t complete yet.' : 'Welcome to the English Online Forum teacher portal! Please take a few minutes to complete your teacher profile.';
+    const foot = t.lastLogin ? '' : 'First time here? Set your password with the link in our separate password email (check your spam folder too), then log in with <b>Log in → Teacher Login</b>.';
+    const html = shell_(first, '<p style="margin:0 0 10px;font-size:15px">' + lead + '</p><p style="margin:0 0 6px">Still missing:</p><ul style="margin:0;padding-left:20px">' +
+      missing.map(function (m) { return '<li>' + esc_(m) + '</li>'; }).join('') + '</ul>', link, 'Complete my profile', foot);
+    const text = 'Hello ' + first + '!\n\n' + lead + '\n\nStill missing:\n' + missing.map(function (m) { return '• ' + m; }).join('\n') + '\n\nComplete your profile: ' + link + (foot ? '\n\n' + foot.replace(/<[^>]+>/g, '') : '');
+    send_(t.email, sent.length ? 'Reminder: please complete your teacher profile' : 'Please complete your teacher profile', text, html);
+    sent.push(now.toISOString()); props.setProperty(key, JSON.stringify(sent));
+  });
 }
 
 // Lesson package of one student, counted exactly like the portal (eof-lessons.js → packageUsage)

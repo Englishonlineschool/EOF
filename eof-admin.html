@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="eof-portal.css?v=35">
+<link rel="stylesheet" href="eof-portal.css?v=36">
 </head>
 <body>
 <header class="portal-top">
@@ -39,14 +39,15 @@
       <button class="tab" data-tab="students" role="tab">Students</button>
       <button class="tab" data-tab="attendance" role="tab">Attendance</button>
       <button class="tab" data-tab="messages" role="tab" id="messagesTabBtn">Messages<span class="dot hidden" id="msgDot" style="display:inline-block;min-width:18px;height:18px;border-radius:999px;background:var(--red);color:#fff;font-size:11px;line-height:18px;text-align:center;padding:0 5px;margin-left:6px"></span></button>
-      <button class="tab hidden" data-tab="teachers" role="tab" id="teachersTabBtn">Teachers</button>
+      <button class="tab hidden" data-tab="teachers" role="tab" id="teachersTabBtn">Teachers<span class="dot tab-dot hidden" id="teachDot"></span></button>
       <button class="tab hidden" data-tab="tests" role="tab" id="testsTabBtn">Placement tests</button>
-      <button class="tab hidden" data-tab="myprofile" role="tab" id="myProfileTabBtn">My profile</button>
+      <button class="tab hidden" data-tab="myprofile" role="tab" id="myProfileTabBtn">My profile<span class="dot tab-dot hidden" id="profDot" title="Your profile isn't complete yet">!</span></button>
     </div>
 
     <!-- Today: what needs attention -->
     <section id="tab-today">
       <div class="wk-head"><h2 id="tdTitle">Today</h2><div class="wk-sub" id="tdSub"></div></div>
+      <div class="notice hidden" id="profileNudge" role="status"></div>
       <div class="td-grid" id="tdGrid"><p class="hint">Loading&hellip;</p></div>
     </section>
 
@@ -445,23 +446,24 @@
     <div class="photo-row" id="tPhotoRow">
       <div class="photo-box" id="tPhotoBox"><span>No photo</span></div>
       <div class="photo-actions">
-        <label class="btn btn-ghost btn-sm admin-only" for="tPhotoFile">Upload photo</label>
+        <label class="btn btn-ghost btn-sm" for="tPhotoFile">Upload photo</label>
         <input type="file" id="tPhotoFile" accept="image/*" hidden>
-        <button class="linkbtn admin-only" type="button" id="tPhotoRemove">Remove photo</button>
+        <button class="linkbtn" type="button" id="tPhotoRemove">Remove photo</button>
       </div>
     </div>
     <div class="notice" id="tmNotice"></div>
+    <div id="tmChanges" class="hidden" style="margin-bottom:18px"></div>
     <form id="profileForm" novalidate autocomplete="off">
       <h3 class="form-sec">Profile</h3>
       <div class="grid-2">
-        <div class="field"><label for="pTitle">Title</label><select class="input staff-admin" id="pTitle"><option value="Ms">Ms.</option><option value="Mr">Mr.</option><option value="Mrs">Mrs.</option><option value="Dr">Dr.</option></select></div>
+        <div class="field"><label for="pTitle">Title</label><select class="input" id="pTitle"><option value="Ms">Ms.</option><option value="Mr">Mr.</option><option value="Mrs">Mrs.</option><option value="Dr">Dr.</option></select></div>
         <div class="field"><label for="pName">Full name</label><input class="input staff-admin" id="pName" autocomplete="off"></div>
-        <div class="field"><label for="pTeaches">Teaches</label><input class="input staff-admin" id="pTeaches" autocomplete="off" placeholder="e.g. Kids' Groups"></div>
-        <div class="field"><label for="pJoined">Joined EOF on</label><input class="input staff-admin" id="pJoined" type="date"></div>
-        <div class="field"><label for="pDob">Date of birth</label><input class="input staff-admin" id="pDob" type="date"></div>
+        <div class="field"><label for="pTeaches">Teaches</label><input class="input" id="pTeaches" autocomplete="off" placeholder="e.g. Kids' Groups"></div>
+        <div class="field"><label for="pJoined">Joined EOF on</label><input class="input" id="pJoined" type="date"></div>
+        <div class="field"><label for="pDob">Date of birth</label><input class="input" id="pDob" type="date"></div>
         <div class="field"><label for="pEmail">Email</label><input class="input" id="pEmail" disabled></div>
-        <div class="field"><label for="pPhone">Phone / WhatsApp</label><input class="input staff-admin" id="pPhone" type="tel" autocomplete="off"></div>
-        <div class="field"><label for="pCity">City (for lesson times &amp; reminders)</label><select class="input staff-admin" id="pCity"></select></div>
+        <div class="field"><label for="pPhone">Phone / WhatsApp</label><input class="input" id="pPhone" type="tel" autocomplete="off"></div>
+        <div class="field"><label for="pCity">City (for lesson times &amp; reminders)</label><select class="input" id="pCity"></select></div>
       </div>
       <h3 class="form-sec">CV</h3>
       <div class="field"><label for="pBio">About (short introduction)</label><textarea class="input" id="pBio" rows="3" placeholder="A few sentences about her teaching style and background."></textarea></div>
@@ -491,6 +493,7 @@ import { auth, db, currentUser, isAdmin, signOut, sendPasswordResetEmail, doc, g
   deleteDoc, collection, serverTimestamp, createStudentLogin, nextStudentNumber, esc, isoDate, prettyDate, dayKey,
   DAYS, DAY_NAMES, schedule, toast, friendlyError, RESULT_TYPES, SKILLS, fmtScore, pctOf, resultTitle, resultSummary,
   levelHistory, monthYear, query, where, isRemovedTeacher } from "./eof-portal.js?v=8";
+import { writeBatch } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { downloadStudentCard, warmUp, downloadTeacherProfile, teacherDisplayName } from "./eof-card-pdf.js?v=12";
 import { downloadAgreement, defaultRef } from "./eof-agreement.js?v=1";
 import { CITIES } from "./eof-cities.js?v=1";
@@ -1688,7 +1691,7 @@ function startBell() {
   const pool = () => students.filter(s => (s.status || "active") !== "left");
   bell = mountBell($("staffBell"), {
     title: "Messages & replies", staff: true, empty: "No new messages or replies from students.",
-    unread: x => (x.type === "reply" || x.type === "chat") && x.readByTeacher === false,
+    unread: x => (x.type === "reply" || x.type === "chat" || x.type === "profile") && x.readByTeacher === false,
     footer: "Chat messages and replies to badges, comments and results. Click one to open it.",
     load: async () => {
       let chats = [];
@@ -1697,16 +1700,17 @@ function startBell() {
         .then(q => q.docs.map(d => ({ id: d.id, ...d.data(), sid: s.uid, studentName: d.data().studentName || s.name }))).catch(() => [])));
       const fresh = lists.flat().filter(x => x.type === "reply");
       const ids = new Set(fresh.map(x => x.id));
-      return [...chats, ...fresh, ...bellSeen.filter(x => !ids.has(x.id))].sort((a, b) => (b.at?.toMillis?.() || 0) - (a.at?.toMillis?.() || 0));
+      return [...(await profileBellItems()), ...chats, ...fresh, ...bellSeen.filter(x => !ids.has(x.id))].sort((a, b) => (b.at?.toMillis?.() || 0) - (a.at?.toMillis?.() || 0));
     },
     onOpen: async unread => {
-      unread = unread.filter(x => !x.chat);
+      unread = unread.filter(x => !x.chat && x.type !== "profile");
       const bySid = {}; unread.forEach(x => (bySid[x.sid] = bySid[x.sid] || []).push(x));
       await Promise.all(Object.entries(bySid).map(([sid, xs]) => markRead(sid, xs, "readByTeacher")));
       bellSeen = [...unread, ...bellSeen].slice(0, 20);
       unread.forEach(u => { const c = (feedCache[u.sid] || []).find(x => x.id === u.id); if (c) c.readByTeacher = true; });
     },
     onItemClick: it => {
+      if (it?.type === "profile") { openProfileFromNotice(it.tuid); return; }
       if (it?.chat) { goToChat(it.sid, it.tid); return; }
       const s = it && students.find(x => x.uid === it.sid); if (s) { openModal(s); setMTab("progress"); }
     }
@@ -1758,6 +1762,7 @@ async function renderToday() {
       tdCard("📚", "Homework to mark", todayHw ? (todayHw.off ? null : todayHw.length) : null, !todayHw ? `<p class="hint">Loading&hellip;</p>` : todayHw.off ? `<p class="hint">Homework switches on when the new database rules are published.</p>` : todayHw.length ? `<div class="td-list">${todayHw.slice(0, 8).map(x => `<button type="button" class="td-row" data-td-hw="${esc(x.s.uid)}"><span class="td-time">${esc(shortDay(x.h.due))}</span><span class="td-main"><b>${esc(x.s.name)}</b><small>${esc(x.h.title)}</small></span><span class="td-st"><span class="badge present">Handed in</span></span></button>`).join("")}</div>` : `<p class="hint">Nothing waiting to be marked.</p>`),
       tdCard("✉️", "Unread messages", todayInbox ? unread.length : null, !todayInbox ? `<p class="hint">Loading&hellip;</p>` : unread.length ? `<div class="td-list">${unread.slice(0, 8).map(x => `<button type="button" class="td-row" data-td-chat="${esc(x.sid)}" data-td-tid="${esc(x.tid)}"><span class="td-time">${esc(whenShort(x.lastAt))}</span><span class="td-main"><b>${esc(x.studentName || "Student")}</b><small>${x.tid === "school" ? "To the school · " : ""}${esc(String(x.lastText || "").slice(0, 70))}</small></span></button>`).join("")}</div>` : `<p class="hint">No unread messages.</p>`),
       ...(ADMIN ? [
+        ...(teacherNews.length ? [tdCard("👩‍🏫", "Teacher profile updates", teacherNews.length, `<div class="td-list">${teacherNews.slice(0, 8).map(c => `<button type="button" class="td-row" data-td-teacher="${esc(c.tuid)}"><span class="td-main"><b>${esc(c.tname)}</b><small>${esc(changeSummary(c))}</small></span></button>`).join("")}</div>`)] : []),
         tdCard("📝", "Placement tests — last 7 days", todayTests ? tests.length : null, !todayTests ? `<p class="hint">Loading&hellip;</p>` : tests.length ? `<div class="td-list">${tests.slice(0, 8).map(t => `<button type="button" class="td-row" data-td-tests><span class="td-time">${esc(shortDay(t.date))}</span><span class="td-main"><b>${esc(t.name)}</b><small>${esc([t.label, t.contact].filter(Boolean).join(" · "))}</small></span><span class="td-st"><span class="level-pill">${esc(t.level || "—")}</span></span></button>`).join("")}</div>` : `<p class="hint">No new placement tests this week.</p>`),
         tdCard("🎟️", "Lesson packages to renew", pk.length, pk.length ? `<div class="td-list">${pk.map(x => `<button type="button" class="td-row" data-td-student="${esc(x.s.uid)}"><span class="td-main"><b>${esc(x.s.name)}</b><small>${x.u.state === "over" ? `${x.u.over} lesson${x.u.over === 1 ? "" : "s"} over the package` : x.u.state === "done" ? "Every lesson used" : `${x.u.left} lesson${x.u.left === 1 ? "" : "s"} left`}</small></span><span class="td-st">${packagePill(x.u)}</span></button>`).join("")}</div>` : `<p class="hint">No packages finished or nearly finished.</p>`)
       ] : [])
@@ -1766,6 +1771,7 @@ async function renderToday() {
   };
   paint();
   // Slower data, fetched once per visit
+  if (ADMIN) loadTeacherNews().then(paint);
   ownInbox().then(r => { todayInbox = r; paint(); }).catch(() => { todayInbox = []; paint(); });
   toMark(active).then(r => { todayHw = r; paint(); }).catch(() => { todayHw = []; paint(); });
   if (ADMIN) getDocs(collection(db, "placementTests")).then(q => {
@@ -1777,6 +1783,8 @@ async function renderToday() {
 $("tdGrid").addEventListener("click", e => {
   const day = e.target.closest("[data-td-day]");
   if (day) { $("attDate").value = day.dataset.tdDay; showTab("attendance"); return; }
+  const tp = e.target.closest("[data-td-teacher]");
+  if (tp) { openProfileFromNotice(tp.dataset.tdTeacher); return; }
   const ch = e.target.closest("[data-td-chat]");
   if (ch) { goToChat(ch.dataset.tdChat, ch.dataset.tdTid || "teacher"); return; }
   if (e.target.closest("[data-td-tests]")) { showTab("tests"); return; }
@@ -1799,6 +1807,7 @@ if (ADMIN) (async () => {
 // eof-admin.html?chat=<studentId>&t=teacher|school → that conversation;  ?student=<studentId>&mt=homework|progress|… → that record & tab
 function openFromLink() {
   const q = new URLSearchParams(location.search), chat = q.get("chat"), sid = q.get("student");
+  if (q.get("profile") && TEACHER) { history.replaceState(null, "", location.pathname); openProfile({ uid: me.uid, ...TEACHER }); return; }   // link in the "complete your profile" email
   if (!chat && !sid) return;
   history.replaceState(null, "", location.pathname);   // tidy address bar
   if (chat) { if (students.some(x => x.uid === chat)) goToChat(chat, q.get("t") === "school" ? "school" : "teacher"); else toast("That conversation isn't in your list.", "bad"); return; }
@@ -2056,7 +2065,7 @@ $("cardBtn").addEventListener("click", async () => {
 let teachers = [];
 async function loadTeachers() {
   if (!ADMIN) return;
-  const snap = await getDocs(collection(db, "teachers"));
+  const [snap] = await Promise.all([getDocs(collection(db, "teachers")), loadTeacherNews()]);
   teachers = snap.docs.map(d => ({ uid: d.id, ...d.data() })).sort((a, b) => String(a.name).localeCompare(String(b.name)));
   // A teacher who has left: her staff account and the teacher card students see are deleted, and she is never listed
   teachers.filter(t => isRemovedTeacher(t.name)).forEach(t => { deleteDoc(doc(db, "teachers", t.uid)).catch(() => {}); deleteDoc(doc(db, "publicTeachers", t.uid)).catch(() => {}); });
@@ -2068,7 +2077,7 @@ async function loadTeachers() {
     const count = students.filter(s => s.teacher === t.name && (s.status || "active") === "active").length;
     const last = t.lastLogin && t.lastLogin.toDate ? t.lastLogin.toDate().toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "";
     const badge = t.role === "admin" ? `<span class="login-badge ok">Admin account</span>` : t.pending ? `<span class="login-badge never">Waiting for email · no login yet</span>` : t.active === false ? `<span class="login-badge none">Access removed</span>` : last ? `<span class="login-badge ok">Last active ${esc(last)}</span>` : `<span class="login-badge never">Invited · hasn't logged in yet</span>`;
-    return `<tr data-tid="${t.uid}" class="clickable"><td><div class="who">${t.photo ? `<img class="avatar" src="${t.photo}" alt="">` : `<span class="avatar ph-initials">${esc(initials(t.name))}</span>`}<div><b>${esc(teacherDisplayName(t))}</b><div class="hint" style="margin:0">${esc(t.teaches || "")}</div></div></div></td><td class="hide-sm">${t.joinedOn ? esc(prettyDate(t.joinedOn)) : "—"}</td><td class="hide-sm">${esc(t.phone || "—")}</td><td>${count} active</td><td>${badge}</td>
+    return `<tr data-tid="${t.uid}" class="clickable"><td><div class="who">${t.photo ? `<img class="avatar" src="${t.photo}" alt="">` : `<span class="avatar ph-initials">${esc(initials(t.name))}</span>`}<div><b>${esc(teacherDisplayName(t))}</b>${teacherNews.some(c => c.tuid === t.uid) ? ` <span class="login-badge never">Profile updated</span>` : ""}<div class="hint" style="margin:0">${esc(t.teaches || "")}${profileMissing(t).length && t.role !== "admin" ? `${t.teaches ? " · " : ""}profile ${PROFILE_NEED.length - profileMissing(t).length}/${PROFILE_NEED.length} complete` : ""}</div></div></div></td><td class="hide-sm">${t.joinedOn ? esc(prettyDate(t.joinedOn)) : "—"}</td><td class="hide-sm">${esc(t.phone || "—")}</td><td>${count} active</td><td>${badge}</td>
       <td style="white-space:nowrap">${t.role === "admin" ? "" : t.pending ? `<span class="hint" style="display:inline">Send me her email to create the login</span>` : t.active === false ? `<button class="linkbtn" data-t-on type="button">Restore access</button>` : `<button class="linkbtn" data-t-resend type="button">Resend password email</button> &middot; <button class="linkbtn" data-t-off type="button" style="color:var(--red-dark)">Remove access</button>`}</td></tr>`;
   }).join("") : `<tr><td colspan="6" class="empty">No teacher accounts yet. Click “Add teacher”.</td></tr>`;
 }
@@ -2149,16 +2158,87 @@ $("sAvatarBtn").addEventListener("click", () => {
 });
 $("tPhotoFile").addEventListener("change", async e => {
   const f = e.target.files[0]; e.target.value = ""; const t = profile; if (!f || !t) return;
-  try { const data = await resizePhoto(f); await updateDoc(doc(db, "teachers", t.uid), { photo: data }); t.photo = data; syncPublicTeacher(t.uid, t); showPhoto("tPhotoBox", data, t.name); if (ADMIN) loadTeachers(); toast("Photo saved"); }
+  try { const data = await resizePhoto(f); await saveTeacher(t, { photo: data }); t.photo = data; afterOwnSave({ photo: data }); syncPublicTeacher(t.uid, t); showPhoto("tPhotoBox", data, t.name); if (ADMIN) loadTeachers(); toast("Photo saved"); }
   catch (ex) { toast(ex.message || friendlyError(ex), "bad"); }
 });
 $("tPhotoRemove").addEventListener("click", async () => {
   const t = profile; if (!t) return;
-  try { await updateDoc(doc(db, "teachers", t.uid), { photo: null }); t.photo = null; syncPublicTeacher(t.uid, t); showPhoto("tPhotoBox", null, t.name); if (ADMIN) loadTeachers(); toast("Photo removed"); } catch (ex) { toast(friendlyError(ex), "bad"); }
+  try { await saveTeacher(t, { photo: null }); t.photo = null; afterOwnSave({ photo: null }); syncPublicTeacher(t.uid, t); showPhoto("tPhotoBox", null, t.name); if (ADMIN) loadTeachers(); toast("Photo removed"); } catch (ex) { toast(friendlyError(ex), "bad"); }
 });
 
 // ---------- Teacher profile & CV ----------
 let profile = null;
+// What a complete teacher profile needs (certificates, skills and date of birth are optional)
+const PROFILE_NEED = [["photo", "photo"], ["teaches", "what you teach"], ["phone", "phone / WhatsApp"], ["tz", "city"], ["bio", "short introduction"], ["education", "education"], ["experience", "teaching experience"], ["languages", "languages"]];
+const isBlank = v => v == null || (Array.isArray(v) ? !v.length : !String(v).trim());
+const profileMissing = t => PROFILE_NEED.filter(([k]) => isBlank(t?.[k])).map(x => x[1]);
+// Teachers' own changes are logged in teachers/{uid}/changes (what it was → what it is now) so the admin sees them
+const FIELD_LABEL = { photo: "Photo", title: "Title", teaches: "Teaches", joinedOn: "Joined EOF on", dob: "Date of birth", phone: "Phone / WhatsApp", city: "City", bio: "About", education: "Education", experience: "Teaching experience", certificates: "Certificates & training", languages: "Languages", skills: "Skills & strengths" };
+const asText = (k, v) => k === "photo" ? (v ? "photo" : "") : (Array.isArray(v) ? v.join("\n") : String(v ?? "")).slice(0, 1500);
+const changedFields = (t, data) => Object.keys(FIELD_LABEL).filter(k => k in data)
+  .filter(k => k === "photo" ? (t.photo || null) !== (data.photo || null) : asText(k, t[k]) !== asText(k, data[k]))
+  .map(k => ({ k, from: asText(k, t[k]), to: asText(k, data[k]) }));
+async function saveTeacher(t, data) {
+  const ref = doc(db, "teachers", t.uid), fields = TEACHER ? changedFields(t, data) : [];
+  if (!fields.length) return updateDoc(ref, data);
+  const b = writeBatch(db);   // the change and its log entry are saved together, or not at all
+  b.update(ref, data);
+  b.set(doc(collection(db, "teachers", t.uid, "changes")), { at: serverTimestamp(), fields, seen: false });
+  return b.commit();
+}
+function afterOwnSave(data) { if (!TEACHER) return; Object.assign(TEACHER, data); paintNudge(); if (bell) bell.refresh(); }
+function paintNudge() {
+  if (!TEACHER) return;
+  const miss = profileMissing(TEACHER), done = PROFILE_NEED.length - miss.length;
+  $("profDot").classList.toggle("hidden", !miss.length);
+  $("profileNudge").classList.toggle("hidden", !miss.length);
+  if (miss.length) $("profileNudge").innerHTML = `<b>Please complete your profile</b> &middot; ${done} of ${PROFILE_NEED.length} done<br>Still missing: ${esc(miss.join(", "))}.<br><button class="btn btn-primary btn-sm" type="button" data-complete-profile style="margin-top:10px">Complete my profile</button>`;
+}
+$("profileNudge").addEventListener("click", e => { if (e.target.closest("[data-complete-profile]")) openProfile({ uid: me.uid, ...TEACHER }); });
+const PAGE_OPENED = Date.now();   // fixed time, so the "complete your profile" alert shows once and not at every check
+let teacherNews = [];   // admin: changes teachers made to their own profiles that she/he hasn't opened yet
+const changeSummary = c => "Changed: " + (c.fields || []).map(f => FIELD_LABEL[f.k] || f.k).join(", ");
+async function loadTeacherNews() {
+  if (!ADMIN) return;
+  try {
+    const ts = await getDocs(collection(db, "teachers"));
+    const lists = await Promise.all(ts.docs.map(d => getDocs(query(collection(db, "teachers", d.id, "changes"), where("seen", "==", false)))
+      .then(q => q.docs.map(x => ({ id: x.id, tuid: d.id, tname: teacherDisplayName(d.data()), ...x.data() })))));
+    teacherNews = lists.flat().sort((a, b) => (b.at?.toMillis?.() || 0) - (a.at?.toMillis?.() || 0));
+  } catch (e) { console.warn("teacher changes", e); }
+  const n = new Set(teacherNews.map(c => c.tuid)).size;
+  $("teachDot").textContent = n; $("teachDot").classList.toggle("hidden", !n);
+}
+async function profileBellItems() {
+  if (TEACHER) {
+    const miss = profileMissing(TEACHER);
+    return miss.length ? [{ id: "complete-profile", type: "profile", tuid: me.uid, at: { toMillis: () => PAGE_OPENED }, title: "Please complete your profile", body: "Still missing: " + miss.join(", ") + ".", byName: "English Online Forum", byRole: "admin", readByTeacher: false }] : [];
+  }
+  await loadTeacherNews();
+  return teacherNews.map(c => ({ id: "tp-" + c.id, type: "profile", tuid: c.tuid, at: c.at, title: `${c.tname} updated her/his profile`, body: changeSummary(c), byName: c.tname, byRole: "teacher", readByTeacher: false }));
+}
+async function openProfileFromNotice(tuid) {
+  if (TEACHER) { openProfile({ uid: me.uid, ...TEACHER }); return; }
+  showTab("teachers");
+  const d = await getDoc(doc(db, "teachers", tuid)).catch(() => null);
+  if (d && d.exists()) openProfile({ uid: d.id, ...d.data() });
+}
+// Admin, inside a teacher's profile: her last changes, before → after. Opening the profile marks them as seen.
+async function showChanges(t) {
+  const box = $("tmChanges"); box.classList.add("hidden"); box.innerHTML = "";
+  if (!ADMIN || t.role === "admin") return;
+  try {
+    const q = await getDocs(collection(db, "teachers", t.uid, "changes"));
+    if (profile !== t || !q.size) return;
+    const list = q.docs.map(d => ({ id: d.id, ref: d.ref, ...d.data() })).sort((a, b) => (b.at?.toMillis?.() || 0) - (a.at?.toMillis?.() || 0));
+    const v = (k, x) => k === "photo" ? (x ? "photo" : "no photo") : x || "empty";
+    box.innerHTML = `<h3 style="font-size:17px;margin-bottom:8px">Changes made by the teacher</h3>` + list.slice(0, 20).map(c => `<div class="pc-item${c.seen ? "" : " new"}"><div class="hint" style="margin:0 0 4px">${esc(c.at?.toDate ? c.at.toDate().toLocaleString("en-GB", { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "")}${c.seen ? "" : ` <span class="login-badge never">New</span>`}</div>` +
+      (c.fields || []).map(f => `<div class="pc-row"><b>${esc(FIELD_LABEL[f.k] || f.k)}</b><span class="pc-from">${esc(v(f.k, f.from))}</span><span aria-label="changed to">&rarr;</span><span class="pc-to">${esc(v(f.k, f.to))}</span></div>`).join("") + `</div>`).join("");
+    box.classList.remove("hidden");
+    const fresh = list.filter(c => !c.seen);
+    if (fresh.length) { await Promise.all(fresh.map(c => updateDoc(c.ref, { seen: true }))); await loadTeachers(); if (bell) bell.refresh(); }
+  } catch (e) { console.warn("teacher changes", e); }
+}
 const toLines = v => Array.isArray(v) ? v.join("\n") : (v || "");
 const fromLines = id => $(id).value.split("\n").map(x => x.trim()).filter(Boolean);
 function openProfile(t) {
@@ -2168,7 +2248,7 @@ function openProfile(t) {
   $("tmEyebrow").textContent = t.role === "admin" ? "Founder profile" : TEACHER ? "My profile" : "Teacher profile";
   const mine = students.filter(s => s.teacher === t.name && (s.status || "active") === "active");
   $("tmNotice").innerHTML = `${t.joinedOn ? "Joined EOF on <b>" + esc(prettyDate(t.joinedOn)) + "</b> &middot; " : ""}<b>${mine.length}</b> active student${mine.length === 1 ? "" : "s"}` +
-    (TEACHER ? "<br>You can update your CV below. Ask the school if your name, title, joining date or phone need changing." : "");
+    (TEACHER ? "<br>You can update everything here except your full name and email, which connect you to your students and your login. Ask the school if those need changing. The school sees the changes you save." : "");
   $("pTitle").value = t.title || "Ms"; $("pName").value = t.name || ""; $("pTeaches").value = t.teaches || "";
   $("pJoined").value = t.joinedOn || ""; $("pDob").value = t.dob || ""; $("pEmail").value = t.email || (t.role === "admin" ? "englishonlineforum@gmail.com" : "No login yet");
   $("pPhone").value = t.phone || ""; $("pBio").value = t.bio || "";
@@ -2180,6 +2260,7 @@ function openProfile(t) {
   showPhoto("tPhotoBox", t.photo || null, t.name);
   $("tmStudents").innerHTML = (ADMIN || TEACHER) && mine.length ? `<h3 style="font-size:17px;margin-bottom:8px">${TEACHER ? "My" : "Her"} students</h3><p class="hint">${mine.map(s => esc(s.name)).join(" &middot; ")}</p>` : "";
   $("teacherModal").classList.remove("hidden");
+  showChanges(t);
   warmUp();
 }
 document.querySelectorAll("[data-tclose]").forEach(b => b.addEventListener("click", () => $("teacherModal").classList.add("hidden")));
@@ -2188,13 +2269,13 @@ $("profileForm").addEventListener("submit", async e => {
   e.preventDefault();
   const t = profile; if (!t) return;
   const cv = { bio: $("pBio").value.trim(), education: fromLines("pEdu"), experience: fromLines("pExp"), certificates: fromLines("pCert"), languages: fromLines("pLang"), skills: fromLines("pSkills") };
-  const data = TEACHER ? cv : { ...cv, title: $("pTitle").value, name: $("pName").value.trim(), teaches: $("pTeaches").value.trim(), joinedOn: $("pJoined").value, dob: $("pDob").value, phone: $("pPhone").value.trim(), city: $("pCity").value, tz: $("pCity").selectedOptions[0]?.dataset.tz || null };
+  const data = { ...cv, title: $("pTitle").value, ...(TEACHER ? {} : { name: $("pName").value.trim() }), teaches: $("pTeaches").value.trim(), joinedOn: $("pJoined").value, dob: $("pDob").value, phone: $("pPhone").value.trim(), city: $("pCity").value, tz: $("pCity").selectedOptions[0]?.dataset.tz || null };
   if (!TEACHER && !data.name) { $("profileErr").textContent = "Enter the teacher's name."; return; }
   $("pSaveBtn").disabled = true; $("profileErr").textContent = "";
   try {
     const oldName = t.name;
-    await updateDoc(doc(db, "teachers", t.uid), data);
-    Object.assign(t, data); if (TEACHER) Object.assign(TEACHER, data);
+    await saveTeacher(t, data);
+    Object.assign(t, data); afterOwnSave(data);
     syncPublicTeacher(t.uid, t);
     $("tmTitle").textContent = teacherDisplayName(t);
     // A teacher sees students whose Teacher field equals her name exactly — so a rename moves her students with her
@@ -2728,6 +2809,7 @@ $("wkGrid").addEventListener("click", e => {
   $("tab-week").classList.add("hidden"); $("tab-attendance").classList.remove("hidden"); renderAttendance();
 });
 
+paintNudge();
 loadStudents().then(() => { startBell(); renderToday(); openFromLink(); return ADMIN && loadTeachers(); }).catch(e => { $("studentBody").innerHTML = `<tr><td colspan="9" class="empty">${esc(friendlyError(e))}</td></tr>`; });
 </script>
 </body>
