@@ -3,7 +3,7 @@
 <meta charset="UTF-8">
 <script>/* EOF language: the visitor's own choice wins; otherwise follow the phone/browser language (tr, ru, en); anything else gets English */(function(){var c=['en','tr','ru'],s=null,l=null,n,i,p;try{s=localStorage.getItem('eof_lang');}catch(e){}if(c.indexOf(s)>=0){l=s;}else{n=(navigator.languages&&navigator.languages.length)?navigator.languages:[navigator.language||''];for(i=0;i<n.length&&!l;i++){p=String(n[i]).toLowerCase().split(/[-_]/)[0];if(c.indexOf(p)>=0)l=p;}}window.EOF_LANG=l||'en';})();</script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Placement Test for Schools — Junior Demo | English Online Forum</title>
+<title>Placement Test for Schools – Junior Demo | English Online Forum</title>
 <meta name="description" content="Free 20-minute English placement test for school students in Grades 5–7: grammar &amp; vocabulary, reading and listening, with an instant CEFR result PDF for parents.">
 <link rel="canonical" href="https://www.englishonlineforum.com/eof-exam-junior-demo.html">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
@@ -11,12 +11,12 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="English Online Forum">
-<meta property="og:title" content="Placement Test for Schools — Junior Demo | English Online Forum">
+<meta property="og:title" content="Placement Test for Schools – Junior Demo | English Online Forum">
 <meta property="og:description" content="Free 20-minute English placement test for school students in Grades 5–7: grammar &amp; vocabulary, reading and listening, with an instant CEFR result PDF for parents.">
 <meta property="og:image" content="https://www.englishonlineforum.com/assets/img/share-55fdcd831c.png">
 <meta property="og:url" content="https://www.englishonlineforum.com/eof-exam-junior-demo.html">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Placement Test for Schools — Junior Demo | English Online Forum">
+<meta name="twitter:title" content="Placement Test for Schools – Junior Demo | English Online Forum">
 <meta name="twitter:description" content="Free 20-minute English placement test for school students in Grades 5–7: grammar &amp; vocabulary, reading and listening, with an instant CEFR result PDF for parents.">
 <meta name="twitter:image" content="https://www.englishonlineforum.com/assets/img/share-55fdcd831c.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -757,6 +757,7 @@
         </div>
         <button type="button" class="exam-start-btn" id="examStartBtn" disabled>Begin Test</button>
         <p class="exam-form-note"><i class="fa-solid fa-clock"></i> Time limit: 20 minutes &middot; 24 questions &middot; Each recording can be played twice</p>
+        <p class="exam-form-note"><i class="fa-solid fa-circle-info"></i> Answer every question: an unanswered question counts as wrong</p>
       </div>
     </div>
 
@@ -826,20 +827,20 @@
 (function(){
   /* ================================================================
      EOF Placement Test engine
-     - Items calibrated to CEFR bands (A1-C1); scored with a 3-parameter
-       IRT model (guessing corrected) and an EAP ability estimate.
+     - Items calibrated to CEFR bands; scored with a 3-parameter IRT model
+       (guessing corrected) plus a "prove the level" rule (see scoring v3).
      - Answer options are shuffled for every student.
      - Each listening recording can be played twice.
      ================================================================ */
   var EXAM = {"testType": "junior-demo", "testTypeLabel": "Placement Test for Schools – Junior (Demo)", "isDemo": true, "timeLimitSec": 1200, "sections": [{"key": "uoe", "label": "Grammar & Vocabulary", "kind": "grammar", "items": [{"id": "djg1", "level": "Pre-A1", "b": 0.0, "prompt": "This is a ___.", "options": ["dog", "duck", "cow", "cat"], "answer": 0, "pic": "🐶"}, {"id": "djg2", "level": "Pre-A1", "b": 0.0, "prompt": "She ___ my sister.", "options": ["am", "are", "is", "be"], "answer": 2}, {"id": "djg3", "level": "A1", "b": 0.0, "prompt": "I ___ breakfast at seven o'clock.", "options": ["have", "am", "has", "having"], "answer": 0}, {"id": "djg4", "level": "A1", "b": 0.0, "prompt": "Can you swim? — Yes, I ___.", "options": ["can", "do", "swim", "am"], "answer": 0}, {"id": "djg5", "level": "A2", "b": 0.0, "prompt": "We ___ to the zoo last Sunday.", "options": ["went", "are going", "goes", "go"], "answer": 0}, {"id": "djg6", "level": "A2", "b": 0.0, "prompt": "This box is ___ than that one.", "options": ["heavier", "heavy", "heaviest", "more heavy"], "answer": 0}, {"id": "djg7", "level": "B1", "b": 0.0, "prompt": "I've lived in this town ___ I was five.", "options": ["for", "since", "from", "when"], "answer": 1}, {"id": "djg8", "level": "B1", "b": 0.0, "prompt": "If you heat ice, it ___.", "options": ["would melt", "melts", "is melted", "melted"], "answer": 1}]}, {"key": "reading", "label": "Reading", "kind": "reading", "items": [{"id": "djrA1", "level": "A1", "b": 0.0, "title": "A note on the fridge", "questions": [{"id": "djrA1q1", "prompt": "Who wrote the note?", "options": ["Emma", "Emma's piano teacher", "Emma's dad", "Emma's grandma"], "answer": 2}, {"id": "djrA1q2", "prompt": "What must Emma do after school?", "options": ["Make dinner", "Go to Grandma's house", "Go to work", "Take Bobby for a walk"], "answer": 3}, {"id": "djrA1q3", "prompt": "What time is Emma's piano lesson?", "options": ["4:00", "4:30", "6:00", "5:30"], "answer": 1}, {"id": "djrA1q4", "prompt": "Who is coming for dinner tonight?", "options": ["The piano teacher", "Grandma", "Dad's friend", "Bobby"], "answer": 1}], "passage": "Hi Emma,\n\nI'm at work until six o'clock today. There's pasta for lunch in the fridge.\n\nAfter school, please take Bobby for a walk in the park. Don't forget your piano lesson at half past four!\n\nGrandma is coming for dinner tonight.\n\nLove,\nDad"}, {"id": "djrA2", "level": "A2", "b": 0.0, "title": "The library's new robot", "questions": [{"id": "djrA2q1", "prompt": "How does Max help people find books?", "options": ["He brings the book to them", "He shows the book on his screen", "He calls Mrs Ortiz", "He takes them to the right shelf"], "answer": 3}, {"id": "djrA2q2", "prompt": "When does Max read stories?", "options": ["Every evening", "On Sunday afternoons", "On Saturday mornings", "Every day at ten"], "answer": 2}, {"id": "djrA2q3", "prompt": "How did some children feel about Max at first?", "options": ["Bored", "Angry", "Happy", "Scared"], "answer": 3}, {"id": "djrA2q4", "prompt": "What does Mrs Ortiz say?", "options": ["Max can't do all of her jobs", "Max will take her job soon", "Max fixes the computers", "Max is better than her"], "answer": 0}], "passage": "Our town library has a new helper: a robot called Max! Max is one metre tall and has a screen on his chest. If you can't find a book, you can tell Max the title, and he takes you to the right shelf.\n\nMax can also read stories to young children. Every Saturday morning at ten, children sit on the carpet and listen to him. Some children were scared of Max at first, but now they love him.\n\nThe librarian, Mrs Ortiz, says Max can't do everything. \"He can't fix the computers, and he can't answer every question,\" she laughs. \"So people still need me!\" "}]}, {"key": "listening", "label": "Listening", "kind": "listening", "items": [{"id": "djlA1", "level": "A1", "b": 0.0, "title": "Where is my bag?", "questions": [{"id": "djlA1q1", "prompt": "What is the boy looking for?", "options": ["His breakfast", "His bed", "His school bag", "The car keys"], "answer": 2}, {"id": "djlA1q2", "prompt": "Where is the bag?", "options": ["In the kitchen", "In the bedroom", "Under the bed", "In the car"], "answer": 3}, {"id": "djlA1q3", "prompt": "When did he leave it there?", "options": ["Last week", "This morning", "At breakfast", "Yesterday"], "answer": 3}, {"id": "djlA1q4", "prompt": "What time does the bus come?", "options": ["8:30", "7:00", "8:00", "9:00"], "answer": 2}], "audio": "eof-audio/djlA1.mp3"}, {"id": "djlB1", "level": "B1", "b": 0.0, "title": "Saving for a skateboard", "questions": [{"id": "djlB1q1", "prompt": "How much money has Owen saved?", "options": ["£30", "£40", "£60", "£20"], "answer": 1}, {"id": "djlB1q2", "prompt": "How is Owen earning money?", "options": ["By washing cars", "By helping his parents", "By selling skateboards", "By working in a shop"], "answer": 0}, {"id": "djlB1q3", "prompt": "What is good about the cousin's skateboard?", "options": ["It's brand new", "It's the one Owen wanted", "It's cheap and in good condition", "It comes with a helmet"], "answer": 2}, {"id": "djlB1q4", "prompt": "What will Owen probably do next?", "options": ["Contact his friend's cousin", "Buy a new skateboard", "Wash more cars", "Ask his parents for money"], "answer": 0}], "audio": "eof-audio/djlB1.mp3"}]}]};
-  var SCHOOL = {"band": "Junior", "grades": "5–7", "levels": ["Pre-A1", "A1", "A2", "B1"], "names": {"Pre-A1": "Starter", "A1": "Beginner", "A2": "Elementary", "B1": "Intermediate"}, "b": {"Pre-A1": -3, "A1": -2, "A2": -1, "B1": 0}, "cuts": [-2.5, -1.5, -0.5], "prior": -1.5, "bands": [["Pre-A1", "0–24"], ["A1", "25–49"], ["A2", "50–74"], ["B1", "75–100"]], "desc": {"Pre-A1": "{n} is starting to understand familiar English words and very simple sentences, especially with pictures. Our Junior Starter group builds a strong, playful foundation.", "A1": "{n} can understand and use simple everyday words and phrases about school, family and free time. Our Junior Beginner (A1) group will build vocabulary and confidence.", "A2": "{n} can understand short texts and clear conversations on familiar topics and take part in simple exchanges. Our Junior Elementary (A2) group will grow fluency and accuracy.", "B1": "{n} can follow the main points of clear texts and conversations and talk about experiences and plans. Our Junior Intermediate (B1) group will stretch {n} with richer reading, listening and speaking."}, "group": {"Pre-A1": "Junior Starter group", "A1": "Junior A1 group", "A2": "Junior A2 group", "B1": "Junior B1 group"}, "cambridge": {"Pre-A1": "ready to prepare for Pre A1 Starters", "A1": "ready to prepare for A1 Movers", "A2": "ready to prepare for A2 Flyers or A2 Key for Schools", "B1": "ready to prepare for B1 Preliminary for Schools"}, "cando": {"Pre-A1": ["Can recognise familiar words, such as colours, numbers, animals and classroom objects.", "Can understand very simple sentences, especially with pictures.", "Can follow short, slow instructions in class.", "Can say simple things about themselves, such as their name, age and favourite things."], "A1": ["Can read short, simple messages, notes and emails about everyday life.", "Can understand slow, clear speech about family, school and free time.", "Can ask and answer simple questions about themselves and others.", "Can write a few simple sentences about themselves and their day."], "A2": ["Can understand short stories, notices and articles on familiar topics.", "Can catch the main point of clear announcements and conversations.", "Can talk about past events, plans and daily routines in simple language.", "Can write a short message or a simple description of a person or place."], "B1": ["Can understand the main points of longer stories and articles written for young readers.", "Can follow clear conversations and short talks on school and everyday topics.", "Can describe experiences and plans and give simple reasons for an opinion.", "Can write a short story or a connected paragraph about a familiar topic."]}, "tips": {"uoe": "Grammar & vocabulary: a short daily word game or flashcard routine (10 minutes) works better than one long session a week.", "reading": "Reading: 15 minutes of reading in English every day – graded readers, comics or articles about favourite hobbies.", "listening": "Listening: cartoons, songs, videos or podcasts in English at the right level, first without subtitles and then with them."}, "idPrefix": "DJU", "minutes": 20, "fullMinutes": 40, "fullFile": "eof-exam-junior.html", "ui": {"grammar": {"en": "Choose the word or phrase that best completes each sentence.", "ru": "Выбери слово или фразу, которые лучше всего подходят к предложению.", "tr": "Cümleyi en iyi tamamlayan kelimeyi veya ifadeyi seç."}, "reading": {"en": "Read the text and answer the questions.", "ru": "Прочитай текст и ответь на вопросы.", "tr": "Metni oku ve soruları cevapla."}, "listening": {"en": "Read the questions first. Then play the recording. <b>You can play it twice.</b>", "ru": "Сначала прочитай вопросы. Затем включи запись. Запись можно прослушать два раза.", "tr": "Önce soruları oku. Sonra kaydı başlat. Kaydı iki kez dinleyebilirsin."}}};
+  var SCHOOL = {"band": "Junior", "test": "Placement Test for Schools – Junior", "grades": "5–7", "levels": ["Pre-A1", "A1", "A2", "B1"], "names": {"Pre-A1": "Starter", "A1": "Beginner", "A2": "Elementary", "B1": "Intermediate"}, "b": {"Pre-A1": -3, "A1": -2, "A2": -1, "B1": 0}, "cuts": [-2.5, -1.5, -0.5], "prior": -1.5, "bands": [["Pre-A1", "0–24"], ["A1", "25–49"], ["A2", "50–74"], ["B1", "75–100"]], "desc": {"Pre-A1": "{n} is starting to understand familiar English words and very simple sentences, especially with pictures. Our Junior Starter group builds a strong, playful foundation.", "A1": "{n} can understand and use simple everyday words and phrases about school, family and free time. Our Junior Beginner (A1) group will build vocabulary and confidence.", "A2": "{n} can understand short texts and clear conversations on familiar topics and take part in simple exchanges. Our Junior Elementary (A2) group will grow fluency and accuracy.", "B1": "{n} can follow the main points of clear texts and conversations and talk about experiences and plans. Our Junior Intermediate (B1) group will stretch {n} with richer reading, listening and speaking."}, "group": {"Pre-A1": "Junior Starter group", "A1": "Junior A1 group", "A2": "Junior A2 group", "B1": "Junior B1 group"}, "cambridge": {"Pre-A1": "ready to prepare for Pre A1 Starters", "A1": "ready to prepare for A1 Movers", "A2": "ready to prepare for A2 Flyers or A2 Key for Schools", "B1": "ready to prepare for B1 Preliminary for Schools"}, "cando": {"Pre-A1": ["Can recognise familiar words, such as colours, numbers, animals and classroom objects.", "Can understand very simple sentences, especially with pictures.", "Can follow short, slow instructions in class.", "Can say simple things about themselves, such as their name, age and favourite things."], "A1": ["Can read short, simple messages, notes and emails about everyday life.", "Can understand slow, clear speech about family, school and free time.", "Can ask and answer simple questions about themselves and others.", "Can write a few simple sentences about themselves and their day."], "A2": ["Can understand short stories, notices and articles on familiar topics.", "Can catch the main point of clear announcements and conversations.", "Can talk about past events, plans and daily routines in simple language.", "Can write a short message or a simple description of a person or place."], "B1": ["Can understand the main points of longer stories and articles written for young readers.", "Can follow clear conversations and short talks on school and everyday topics.", "Can describe experiences and plans and give simple reasons for an opinion.", "Can write a short story or a connected paragraph about a familiar topic."]}, "tips": {"uoe": "Grammar & vocabulary: a short daily word game or flashcard routine (10 minutes) works better than one long session a week.", "reading": "Reading: 15 minutes of reading in English every day – graded readers, comics or articles about favourite hobbies.", "listening": "Listening: cartoons, songs, videos or podcasts in English at the right level, first without subtitles and then with them."}, "idPrefix": "DJU", "minutes": 20, "fullMinutes": 40, "fullFile": "eof-exam-junior.html", "ui": {"grammar": {"en": "Choose the word or phrase that best completes each sentence.", "ru": "Выбери слово или фразу, которые лучше всего подходят к предложению.", "tr": "Cümleyi en iyi tamamlayan kelimeyi veya ifadeyi seç."}, "reading": {"en": "Read the text and answer the questions.", "ru": "Прочитай текст и ответь на вопросы.", "tr": "Metni oku ve soruları cevapla."}, "listening": {"en": "Read the questions first. Then play the recording. <b>You can play it twice.</b>", "ru": "Сначала прочитай вопросы. Затем включи запись. Запись можно прослушать два раза.", "tr": "Önce soruları oku. Sonra kaydı başlat. Kaydı iki kez dinleyebilirsin."}}};
 
   var LEVELS = SCHOOL.levels;
   var LEVEL_NAME = SCHOOL.names;
   var LEVEL_B = SCHOOL.b;
   var CUTS = SCHOOL.cuts;                           // level boundaries on the ability scale
   var IRT_A = 1.3, IRT_C = 0.25, IRT_D = 1.7;
-  var LO = CUTS[0] - 1, HI = CUTS[CUTS.length-1] + 1;
+  var LO = CUTS[0] - 1, HI = CUTS[CUTS.length-1] + 1, PRIOR = SCHOOL.prior;
 
   /* ---------- build steps ---------- */
   var steps = [], allQ = [], PER_PAGE = 5;
@@ -882,7 +883,7 @@
       var n=0; sec.items.forEach(function(it){ n += it.questions ? it.questions.length : 1; });
       html += '<li><i class="fa-solid fa-circle-check"></i> '+esc(sec.label)+' &mdash; '+n+' questions</li>';
     });
-    html += '<li><i class="fa-solid fa-circle-check"></i> '+(EXAM.isDemo ? 'Indicative CEFR level (demo result)' : 'Official CEFR result ('+LEVELS[0]+'&ndash;'+LEVELS[LEVELS.length-1]+') with a report for parents')+'</li>';
+    html += '<li><i class="fa-solid fa-circle-check"></i> '+(EXAM.isDemo ? 'Indicative CEFR level (demo result)' : 'Estimated CEFR level ('+LEVELS[0]+'&ndash;'+LEVELS[LEVELS.length-1]+') with a report for parents')+'</li>';
     $('examOutline').innerHTML = html;
   })();
 
@@ -899,8 +900,8 @@
     var tr=$('examIntroTr'); if(l==='en'){ tr.hidden=true; } else { tr.hidden=false; tr.textContent=INTRO[l]; }
     document.querySelectorAll('[data-ui]').forEach(function(el){ var k=el.getAttribute('data-ui'); el.innerHTML = esc(UI_LABELS[k].en) + (l!=='en' ? '<span class="pt-tr">'+esc(UI_LABELS[k][l])+'</span>' : ''); });
   }
-  document.querySelectorAll('.exam-lang button').forEach(function(b){ b.addEventListener('click', function(){ var l=b.getAttribute('data-lang'); try{ localStorage.setItem('eof_lang', l); }catch(e){} setLang(l); }); });
-  (function(){ var l=window.EOF_LANG; if(l==='ru'||l==='tr') setLang(l); })();
+  document.querySelectorAll('.exam-lang button').forEach(function(b){ b.addEventListener('click', function(){ setLang(b.getAttribute('data-lang')); }); });
+  (function(){ var l=null; try{ l=localStorage.getItem('eof_lang'); }catch(e){} if(l==='ru'||l==='tr') setLang(l); })();
   function instr(key){ var s = SCHOOL.ui[key]; return s.en + (LANG!=='en' ? '<span class="pt-tr">'+esc(s[LANG])+'</span>' : ''); }
   startBtn.addEventListener('click', function(){
     if(!nameInput.value.trim() || !gradeInput.value || !validContact(contactInput.value)){ if(!validContact(contactInput.value)) $('examContactHint').hidden = false; return; }
@@ -999,13 +1000,17 @@
     else { clearInterval(timerInterval); finishExam(false); }
   });
 
-  /* ---------- scoring: 3PL IRT, EAP estimate ---------- */
+  /* ---------- scoring v3 (Dec 2026): 3PL IRT + "prove the level" rule ----------
+     1. Ability is estimated from every question; an unanswered question counts as wrong.
+     2. A level is only awarded if more than half (at least 55%) of the questions AT that level are right.
+        If not, the result moves down until a level is proven. Lucky guesses alone can't pass this rule.
+     3. Short demo tests can't separate C1 from B2, so they never show more than B2. */
+  var PROOF = 0.55;
   function estimate(qs){
     var grid=[], post=[], sum=0;
     for(var t=LO-1.5; t<=HI+1.5001; t+=0.05){
-      var lp = -0.5*Math.pow((t-SCHOOL.prior)/2,2);   // weak prior N(centre of the test's range, 2^2)
+      var lp = -0.5*Math.pow((t-PRIOR)/2,2);          // weak prior centred on the test's range
       qs.forEach(function(q){
-        if(!answers.hasOwnProperty(q.id)) return;       // unanswered at time-out = not administered
         var b = LEVEL_B[q.level] + (q.b||0);
         var p = IRT_C + (1-IRT_C)/(1+Math.exp(-IRT_D*IRT_A*(t-b)));
         lp += Math.log(answers[q.id]===q.answer ? p : 1-p);
@@ -1019,28 +1024,42 @@
     var v = 0; grid.forEach(function(t,i){ v += (t-mean)*(t-mean)*post[i]; }); v /= sum;
     return { theta: mean, se: Math.sqrt(v) };
   }
-  function levelOf(theta){ var i=0; while(i<CUTS.length && theta>=CUTS[i]) i++; return LEVELS[i]; }
-  function scoreOf(theta){ return Math.max(0, Math.min(100, Math.round((theta - LO) / LEVELS.length * 100))); }
+  function proven(qs, i){
+    var at = qs.filter(function(q){ return q.level === LEVELS[i]; });
+    return !at.length || at.filter(function(q){ return answers[q.id]===q.answer; }).length >= PROOF*at.length;
+  }
+  function award(qs){
+    var e = estimate(qs), i = 0;
+    while(i<CUTS.length && e.theta>=CUTS[i]) i++;
+    while(i>0 && !proven(qs, i)) i--;
+    var c1 = LEVELS.indexOf('C1'), capped = !!EXAM.isDemo && c1>0 && i>=c1;
+    if(capped) i = c1-1;
+    var n = LEVELS.length, lo = Math.ceil(100*i/n), hi = i===n-1 ? 100 : Math.ceil(100*(i+1)/n)-1;
+    return { theta:e.theta, se:e.se, level:LEVELS[i], capped:capped, score:Math.max(lo, Math.min(hi, Math.round((e.theta-LO)/n*100))) };
+  }
+  function itemLog(){                                 // 1 = right, 0 = wrong, -1 = unanswered; used later to check how hard each question really is
+    var o = {}; allQ.forEach(function(q){ o[q.id] = answers.hasOwnProperty(q.id) ? (answers[q.id]===q.answer ? 1 : 0) : -1; }); return o;
+  }
 
   function finishExam(timedOut){
     stopAudio();
-    var overall = estimate(allQ);
-    var level = levelOf(overall.theta), score = scoreOf(overall.theta);
+    var overall = award(allQ);
+    var level = overall.level, score = overall.score;
     var skills = EXAM.sections.map(function(sec){
       var qs = allQ.filter(function(q){ return q._sec === sec.key; });
-      var e = estimate(qs), correct = qs.filter(function(q){ return answers[q.id]===q.answer; }).length;
-      return { key:sec.key, label:sec.label, level:levelOf(e.theta), pct:scoreOf(e.theta), correct:correct, total:qs.length };
+      var e = award(qs), correct = qs.filter(function(q){ return answers[q.id]===q.answer; }).length;
+      return { key:sec.key, label:sec.label, level:e.level, pct:e.score, correct:correct, total:qs.length };
     });
     var answered = allQ.filter(function(q){ return answers.hasOwnProperty(q.id); }).length;
     var correct = allQ.filter(function(q){ return answers[q.id]===q.answer; }).length;
     var mins = Math.max(1, Math.round((Date.now()-startedAt)/60000));
     var name = nameInput.value.trim() || 'Student';
     var first = name.split(/\s+/)[0];
-    var desc = SCHOOL.desc[level].split('{n}').join(first) + (EXAM.isDemo ? ' This is a demo result: take the full ' + SCHOOL.band + ' test (' + SCHOOL.fullMinutes + ' minutes) for an official level.' : '');
+    var desc = SCHOOL.desc[level].split('{n}').join(first) + (EXAM.isDemo ? (overall.capped ? ' The demo is too short to show C1, so the full test may give a higher level.' : '') + ' This is a demo result: take the full ' + SCHOOL.band + ' test (' + SCHOOL.fullMinutes + ' minutes) for the full placement level.' : '');
 
     $('examResultsName').textContent = (EXAM.isDemo ? 'Demo complete, ' : 'Well done, ') + first + '!';
     $('examTicketName').textContent = name;
-    $('examTicketTag').textContent = EXAM.isDemo ? 'Demo Result' : 'Official Result';
+    $('examTicketTag').textContent = EXAM.isDemo ? 'Demo Result' : 'Placement Result';
     $('examTicketSubtitle').textContent = EXAM.testTypeLabel + ' \u00b7 Grade ' + grade + (EXAM.isDemo ? ' — indicative only' : '');
     $('examResultScore').textContent = score + '/100';
     $('examResultLevelLine').innerHTML = esc(level) + '<br>' + esc(LEVEL_NAME[level]);
@@ -1061,9 +1080,10 @@
         level:level, pct:score, theta:overall.theta, desc:desc, skills:skills,
         levels:LEVELS, levelNames:LEVEL_NAME, idPrefix:SCHOOL.idPrefix,
         pdfDesc:SCHOOL.desc[level].split('{n}').join(first),
-        school:{ band:SCHOOL.band, grades:SCHOOL.grades, grade:grade, parent:parent, group:SCHOOL.group[level], cambridge:SCHOOL.cambridge[level],
+        school:{ band:SCHOOL.band, test:SCHOOL.test, grades:SCHOOL.grades, grade:grade, parent:parent, group:SCHOOL.group[level], cambridge:SCHOOL.cambridge[level],
                  canDo:SCHOOL.cando[level], tips:SCHOOL.tips, bands:SCHOOL.bands, fullMinutes:SCHOOL.fullMinutes,
-                 testDesc:'Placement Test for Schools \u2013 ' + SCHOOL.band + ' (' + SCHOOL.minutes + ' minutes)' },
+                 testDesc:SCHOOL.test + ' (' + SCHOOL.minutes + ' minutes)' },
+        version:3, items:itemLog(), levels:LEVELS, levelNames:LEVEL_NAME, bands:LEVELS.map(function(L,i){ var n=LEVELS.length; return [L, Math.ceil(100*i/n)+'\u2013'+(i===n-1?100:Math.ceil(100*(i+1)/n)-1)]; }), testMinutes:EXAM.timeLimitSec/60,
         answered:answered, total:allQ.length, correct:correct, minutes:mins, timedOut:!!timedOut
       });
       $('examWhatsappBtn').style.display = 'none';
@@ -1072,7 +1092,7 @@
     elResults.classList.add('active');
     window.scrollTo({top:0, behavior:'smooth'});
   }
-  window.__EOF_TEST__ = { steps:steps, allQ:allQ, answers:answers, estimate:estimate, levelOf:levelOf, finish:finishExam };
+  window.__EOF_TEST__ = { steps:steps, allQ:allQ, answers:answers, estimate:estimate, award:award, finish:finishExam };
 })();
 
 </script>
@@ -1182,7 +1202,7 @@
 </script>
 <!-- End EOF Analytics -->
 <script src="eof-pdf-view.js?v=1" defer></script>
-<script src="eof-result-pdf.js?v=7" defer></script>
+<script src="eof-result-pdf.js?v=8" defer></script>
 <!-- EOF clean URLs: in-page links scroll smoothly without leaving a # in the address bar -->
 <script>
 (function(){

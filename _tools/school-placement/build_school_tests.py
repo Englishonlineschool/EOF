@@ -22,7 +22,7 @@ TIPS = {
  'listening': 'Listening: cartoons, songs, videos or podcasts in English at the right level, first without subtitles and then with them.',
 }
 JUNIOR = dict(
- band='Junior', grades='5–7', gradeList=[5, 6, 7],
+ band='Junior', test='Placement Test for Schools – Junior', grades='5–7', gradeList=[5, 6, 7],
  levels=['Pre-A1', 'A1', 'A2', 'B1'],
  names={'Pre-A1': 'Starter', 'A1': 'Beginner', 'A2': 'Elementary', 'B1': 'Intermediate'},
  b={'Pre-A1': -3, 'A1': -2, 'A2': -1, 'B1': 0}, cuts=[-2.5, -1.5, -0.5], prior=-1.5,
@@ -59,19 +59,19 @@ JUNIOR = dict(
         'tr': "5–7. sınıf öğrencileri için. Test üç bölümden oluşur: dil bilgisi ve kelime, okuma ve dinleme. Soruları sözlük veya çeviri aracı kullanmadan, kendi başına cevapla. Veliler bu sayfayı doldurmaya yardım edebilir, ancak lütfen cevaplara yardım etmeyin! Dinleme bölümü için ses gereklidir."},
 )
 TEENS = dict(
- band='Teens', grades='8–11', gradeList=[8, 9, 10, 11],
+ band='School', test='School Placement Test', grades='8–11', gradeList=[8, 9, 10, 11],
  levels=['A1', 'A2', 'B1', 'B2', 'C1'],
  names={'A1': 'Beginner', 'A2': 'Elementary', 'B1': 'Intermediate', 'B2': 'Upper-Intermediate', 'C1': 'Advanced'},
  b={'A1': -2, 'A2': -1, 'B1': 0, 'B2': 1, 'C1': 2}, cuts=[-1.5, -0.5, 0.5, 1.5], prior=-0.25,
  bands=[['A1', '0–19'], ['A2', '20–39'], ['B1', '40–59'], ['B2', '60–79'], ['C1', '80–100']],
  desc={
-  'A1': "{n} can understand and use familiar everyday expressions and very basic phrases. Our Teens Beginner (A1) group will build a strong foundation.",
-  'A2': "{n} can understand short texts and clear speech on familiar topics and handle simple, routine exchanges. Our Teens Elementary (A2) group will build confidence and vocabulary.",
-  'B1': "{n} can understand the main points of clear texts and speech about school, hobbies and current topics. Our Teens Intermediate (B1) group will sharpen fluency and accuracy.",
-  'B2': "{n} can follow longer articles, talks and discussions and give and explain an opinion. Our Teens Upper-Intermediate (B2) group will refine precision and range, with exam preparation.",
-  'C1': "{n} can understand demanding texts, recognise implicit meaning and express ideas fluently. Our Teens Advanced (C1) group will polish nuance, style and academic English.",
+  'A1': "{n} can understand and use familiar everyday expressions and very basic phrases. Our School Beginner (A1) group will build a strong foundation.",
+  'A2': "{n} can understand short texts and clear speech on familiar topics and handle simple, routine exchanges. Our School Elementary (A2) group will build confidence and vocabulary.",
+  'B1': "{n} can understand the main points of clear texts and speech about school, hobbies and current topics. Our School Intermediate (B1) group will sharpen fluency and accuracy.",
+  'B2': "{n} can follow longer articles, talks and discussions and give and explain an opinion. Our School Upper-Intermediate (B2) group will refine precision and range, with exam preparation.",
+  'C1': "{n} can understand demanding texts, recognise implicit meaning and express ideas fluently. Our School Advanced (C1) group will polish nuance, style and academic English.",
  },
- group={L: 'Teens ' + L + ' group' for L in ['A1', 'A2', 'B1', 'B2', 'C1']},
+ group={L: 'School ' + L + ' group' for L in ['A1', 'A2', 'B1', 'B2', 'C1']},
  cambridge={'A1': 'working towards A2 Key for Schools', 'A2': 'ready to prepare for A2 Key for Schools',
             'B1': 'ready to prepare for B1 Preliminary for Schools', 'B2': 'ready to prepare for B2 First for Schools',
             'C1': 'ready to prepare for C1 Advanced'},
@@ -106,8 +106,8 @@ for P in (JUNIOR, TEENS): P['tips'] = TIPS
 PAGES = [
  dict(file='eof-exam-junior.html', key='junior-full', P=JUNIOR, demo=False, minutes=40, idPrefix='JUN'),
  dict(file='eof-exam-junior-demo.html', key='junior-demo', P=JUNIOR, demo=True, minutes=20, idPrefix='DJU', fullMinutes=40, fullFile='eof-exam-junior.html'),
- dict(file='eof-exam-teens.html', key='teens-full', P=TEENS, demo=False, minutes=50, idPrefix='TEE'),
- dict(file='eof-exam-teens-demo.html', key='teens-demo', P=TEENS, demo=True, minutes=25, idPrefix='DTE', fullMinutes=50, fullFile='eof-exam-teens.html'),
+ dict(file='eof-exam-teens.html', key='teens-full', P=TEENS, demo=False, minutes=50, idPrefix='SCH'),
+ dict(file='eof-exam-teens-demo.html', key='teens-demo', P=TEENS, demo=True, minutes=25, idPrefix='DSC', fullMinutes=50, fullFile='eof-exam-teens.html'),
 ]
 
 UI = {
@@ -154,7 +154,7 @@ def exam_json(page):
             else: d['audio'] = 'eof-audio/' + it['id'] + '.mp3'
             out.append(d)
         return out
-    label = 'Placement Test for Schools – ' + P['band'] + (' (Demo)' if page['demo'] else '')
+    label = P['test'] + (' (Demo)' if page['demo'] else '')
     return dict(testType=page['key'], testTypeLabel=label, isDemo=page['demo'], timeLimitSec=page['minutes'] * 60,
                 sections=[dict(key='uoe', label='Grammar & Vocabulary', kind='grammar', items=g_items),
                           dict(key='reading', label='Reading', kind='reading', items=block(T['reading'], 'reading')),
@@ -163,7 +163,7 @@ def exam_json(page):
 
 def school_cfg(page):
     P = page['P']
-    return dict(band=P['band'], grades=P['grades'], levels=P['levels'], names=P['names'], b=P['b'], cuts=P['cuts'], prior=P['prior'],
+    return dict(band=P['band'], test=P['test'], grades=P['grades'], levels=P['levels'], names=P['names'], b=P['b'], cuts=P['cuts'], prior=P['prior'],
                 bands=P['bands'], desc=P['desc'], group=P['group'], cambridge=P['cambridge'], cando=P['cando'], tips=P['tips'],
                 idPrefix=page['idPrefix'], minutes=page['minutes'], fullMinutes=page.get('fullMinutes', page['minutes']),
                 fullFile=page.get('fullFile', ''), ui={k: UI[k] for k in ('grammar', 'reading', 'listening')})
@@ -172,7 +172,7 @@ def school_cfg(page):
 def build(page):
     P = page['P']; t = TEMPLATE; ex = exam_json(page)
     nq = sum(len(s['items']) if s['kind'] == 'grammar' else sum(len(i['questions']) for i in s['items']) for s in ex['sections'])
-    title = 'Placement Test for Schools — ' + P['band'] + (' Demo' if page['demo'] else '') + ' | English Online Forum'
+    title = P['test'] + (' Demo' if page['demo'] else '') + ' | English Online Forum'
     descr = ('Free ' + str(page['minutes']) + '-minute English placement test for school students in Grades ' + P['grades'] +
              ': grammar & vocabulary, reading and listening, with an instant CEFR result PDF for parents.')
 
@@ -208,7 +208,7 @@ def build(page):
     rep('<a href="eof-placement-full-test.html" target="_top" class="exam-back-link"><i class="fa-solid fa-arrow-left"></i> Back to test options</a>',
         '<a href="eof-placement-test.html#schools" target="_top" class="exam-back-link"><i class="fa-solid fa-arrow-left"></i> Back to test options</a>')
     rep('<div class="exam-eyebrow">General English Placement Test</div>',
-        '<div class="exam-eyebrow">Placement Test for Schools &middot; ' + P['band'] + (' &middot; Demo' if page['demo'] else '') + '</div>')
+        '<div class="exam-eyebrow">' + P['test'].replace(' – ', ' &middot; ') + (' &middot; Demo' if page['demo'] else '') + '</div>')
     m = re.search(r'<h1>Ready to Begin\?</h1>\s*<p>.*?</p>', t, re.S); assert m
     t = t[:m.start()] + ('<h1>Ready to Begin?</h1>\n'
         '        <div class="exam-lang" role="group" aria-label="Instructions language">Instructions also in:'
@@ -239,7 +239,7 @@ def build(page):
           <div id="examContactHint" data-ui="contactHint" style="color:#E0392C;font-size:13px;margin-top:6px;line-height:1.4" hidden>Please enter a WhatsApp number (with country code) or an email address.</div>
         </div>
         <button type="button" class="exam-start-btn"''') + t[m.end():]
-    rep('<i class="fa-solid fa-clock"></i> Time limit: 60 minutes &middot; 70 questions &middot; Each recording can be played twice',
+    rep('<i class="fa-solid fa-clock"></i> Time limit: 70 minutes &middot; 70 questions &middot; Each recording can be played twice',
         '<i class="fa-solid fa-clock"></i> Time limit: %d minutes &middot; %d questions &middot; Each recording can be played twice' % (page['minutes'], nq))
     rep('Your result is not saved automatically &mdash; send the PDF to us on WhatsApp so our team can book your class.',
         'Your result is not saved automatically &mdash; send the PDF to us on WhatsApp so our team can book the right group.')
@@ -253,10 +253,10 @@ def build(page):
   var LEVEL_B = SCHOOL.b;
   var CUTS = SCHOOL.cuts;                           // level boundaries on the ability scale
   var IRT_A = 1.3, IRT_C = 0.25, IRT_D = 1.7;
-  var LO = CUTS[0] - 1, HI = CUTS[CUTS.length-1] + 1;
+  var LO = CUTS[0] - 1, HI = CUTS[CUTS.length-1] + 1, PRIOR = SCHOOL.prior;
 ''') + t[m.end():]
-    rep("""    html += '<li><i class="fa-solid fa-circle-check"></i> '+(EXAM.isDemo ? 'Indicative CEFR level (demo result)' : 'Official CEFR result (A1&ndash;C1) with a full skills report')+'</li>';""",
-        """    html += '<li><i class="fa-solid fa-circle-check"></i> '+(EXAM.isDemo ? 'Indicative CEFR level (demo result)' : 'Official CEFR result ('+LEVELS[0]+'&ndash;'+LEVELS[LEVELS.length-1]+') with a report for parents')+'</li>';""")
+    rep("""    html += '<li><i class="fa-solid fa-circle-check"></i> '+(EXAM.isDemo ? 'Indicative CEFR level (demo result)' : 'Estimated CEFR level (A1&ndash;C2) with a full skills report')+'</li>';""",
+        """    html += '<li><i class="fa-solid fa-circle-check"></i> '+(EXAM.isDemo ? 'Indicative CEFR level (demo result)' : 'Estimated CEFR level ('+LEVELS[0]+'&ndash;'+LEVELS[LEVELS.length-1]+') with a report for parents')+'</li>';""")
     rep("""  function validContact(v){ v=String(v||'').trim(); if(/^[^\\s@]+@[^\\s@]+\\.[a-z]{2,}$/i.test(v)) return true; return /^\\+?[\\d\\s().-]{7,22}$/.test(v) && v.replace(/\\D/g,'').length>=7; }
   function canStart(){ var ok = validContact(contactInput.value); startBtn.disabled = !(nameInput.value.trim() && ok); if(ok) $('examContactHint').hidden = true; }
   nameInput.addEventListener('input', canStart); contactInput.addEventListener('input', canStart);
@@ -289,15 +289,9 @@ def build(page):
         """      html += '<p class="pt-instructions">'+instr('listening')+'</p>';""")
     rep("""      html += '<div class="exam-question" data-qid="'+q.id+'"><div class="exam-question-prompt">""",
         """      html += '<div class="exam-question" data-qid="'+q.id+'">'+(q.pic ? '<div class="pt-pic" aria-hidden="true">'+esc(q.pic)+'</div>' : '')+'<div class="exam-question-prompt">""")
-    rep("""    for(var t=-4; t<=4.0001; t+=0.05){
-      var lp = -0.5*Math.pow((t+0.25)/2,2);           // weak prior N(-0.25, 2^2)""",
-        """    for(var t=LO-1.5; t<=HI+1.5001; t+=0.05){
-      var lp = -0.5*Math.pow((t-SCHOOL.prior)/2,2);   // weak prior N(centre of the test's range, 2^2)""")
-    rep("""  function scoreOf(theta){ return Math.max(0, Math.min(100, Math.round(50 + 20*theta))); }""",
-        """  function scoreOf(theta){ return Math.max(0, Math.min(100, Math.round((theta - LO) / LEVELS.length * 100))); }""")
-    rep("""    var desc = LEVEL_DESC[level] + (EXAM.isDemo ? ' This is a demo result: take the 60-minute General English Placement Test for your official level.' : '');""",
+    rep("""    var desc = LEVEL_DESC[level] + (EXAM.isDemo ? (overall.capped ? ' You may be above B2: the demo is too short to show C1 or C2.' : '') + ' This is a demo result: take the 70-minute General English Placement Test for your full placement level.' : '');""",
         """    var first = name.split(/\\s+/)[0];
-    var desc = SCHOOL.desc[level].split('{n}').join(first) + (EXAM.isDemo ? ' This is a demo result: take the full ' + SCHOOL.band + ' test (' + SCHOOL.fullMinutes + ' minutes) for an official level.' : '');""")
+    var desc = SCHOOL.desc[level].split('{n}').join(first) + (EXAM.isDemo ? (overall.capped ? ' The demo is too short to show C1, so the full test may give a higher level.' : '') + ' This is a demo result: take the full ' + SCHOOL.band + ' test (' + SCHOOL.fullMinutes + ' minutes) for the full placement level.' : '');""")
     rep("""    var waText = 'Hi English Online Forum! I just took the ' + EXAM.testTypeLabel + ' on your website.\\n\\nName: ' + name + '\\nResult: ' + level + ' ' + LEVEL_NAME[level] + ' (' + score + '/100)' + (EXAM.isDemo ? ' — demo result' : '') + '\\n'
                + skills.map(function(s){ return s.label + ': ' + s.level + ' (' + s.pct + ')'; }).join('\\n') + '\\n\\nI would like to book my class.';""",
         """    var grade = gradeInput.value, parent = parentInput.value.trim();
@@ -307,9 +301,9 @@ def build(page):
         """        level:level, pct:score, theta:overall.theta, desc:desc, skills:skills,
         levels:LEVELS, levelNames:LEVEL_NAME, idPrefix:SCHOOL.idPrefix,
         pdfDesc:SCHOOL.desc[level].split('{n}').join(first),
-        school:{ band:SCHOOL.band, grades:SCHOOL.grades, grade:grade, parent:parent, group:SCHOOL.group[level], cambridge:SCHOOL.cambridge[level],
+        school:{ band:SCHOOL.band, test:SCHOOL.test, grades:SCHOOL.grades, grade:grade, parent:parent, group:SCHOOL.group[level], cambridge:SCHOOL.cambridge[level],
                  canDo:SCHOOL.cando[level], tips:SCHOOL.tips, bands:SCHOOL.bands, fullMinutes:SCHOOL.fullMinutes,
-                 testDesc:'Placement Test for Schools \\u2013 ' + SCHOOL.band + ' (' + SCHOOL.minutes + ' minutes)' },""")
+                 testDesc:SCHOOL.test + ' (' + SCHOOL.minutes + ' minutes)' },""")
     rep("""    $('examResultsName').textContent = (EXAM.isDemo ? 'Demo complete, ' : 'Well done, ') + name + '!';""",
         """    $('examResultsName').textContent = (EXAM.isDemo ? 'Demo complete, ' : 'Well done, ') + first + '!';""")
     rep("""    $('examResultLevelLine').innerHTML = level + '<br>' + LEVEL_NAME[level];""",

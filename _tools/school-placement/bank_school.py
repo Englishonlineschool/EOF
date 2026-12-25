@@ -15,36 +15,37 @@
 # TEENS (grades 8-11)
 # =====================================================================================
 TEENS_GRAMMAR = [
+ # v3 (Dec 2026): harder B1-C1 questions; wrong options kept close in length to the right one.
  # A1
- dict(id='tg1', level='A1', prompt="My best friend ___ fourteen years old.", opts=["is", "are", "am", "be"]),
- dict(id='tg2', level='A1', prompt="We have Maths ___ Monday and Wednesday.", opts=["on", "in", "at", "to"]),
- dict(id='tg3', level='A1', prompt="___ your brother play football?", opts=["Does", "Do", "Is", "Are"]),
- dict(id='tg4', level='A1', prompt="The teacher writes on the board with a ___.", opts=["marker", "ruler", "schoolbag", "desk"]),
- dict(id='tg5', level='A1', prompt="There ___ thirty students in my class.", opts=["are", "is", "be", "has"]),
+ dict(id='t3a1a', level='A1', prompt="My best friend ___ fourteen years old.", opts=["is", "are", "am", "be"]),
+ dict(id='t3a1b', level='A1', prompt="We have Maths ___ Monday and Wednesday.", opts=["on", "in", "at", "to"]),
+ dict(id='t3a1c', level='A1', prompt="___ your brother play football?", opts=["Does", "Do", "Is", "Are"]),
  # A2
- dict(id='tg6', level='A2', prompt="Yesterday we ___ a science test.", opts=["had", "have", "has", "having"]),
- dict(id='tg7', level='A2', prompt="My sister is ___ than me, but I'm taller.", opts=["older", "oldest", "more old", "the older"]),
- dict(id='tg8', level='A2', prompt="I can't play now. I ___ my homework.", opts=["'m doing", "do", "did", "does"]),
- dict(id='tg9', level='A2', prompt="You ___ use your phone during the exam. It's against the rules.", opts=["mustn't", "don't have to", "needn't", "can"]),
- dict(id='tg10', level='A2', prompt="Have you ever ___ sushi?", opts=["eaten", "ate", "eat", "eating"]),
+ dict(id='t3a2a', level='A2', prompt="Yesterday we ___ a science test.", opts=["had", "have", "has", "having"]),
+ dict(id='t3a2b', level='A2', prompt="My sister is ___ than me, but I'm taller.", opts=["older", "oldest", "more old", "the older"]),
+ dict(id='t3a2c', level='A2', prompt="You ___ use your phone during the exam. It's against the rules.", opts=["mustn't", "don't have to", "needn't", "can"]),
+ dict(id='t3a2d', level='A2', prompt="Have you ever ___ sushi?", opts=["eaten", "ate", "eat", "eating"]),
  # B1
- dict(id='tg11', level='B1', prompt="If I ___ my exams, my parents will be really happy.", opts=["pass", "will pass", "passed", "would pass"]),
- dict(id='tg12', level='B1', prompt="Our school ___ in 1965.", opts=["was built", "built", "has built", "is building"]),
- dict(id='tg13', level='B1', prompt="I've been learning the guitar ___ three years.", opts=["for", "since", "during", "from"]),
- dict(id='tg14', level='B1', prompt="The new student asked me where I ___.", opts=["lived", "did I live", "do I live", "have I lived"]),
- dict(id='tg15', level='B1', prompt="I need to ___ up my mind about which club to join.", opts=["make", "do", "take", "have"]),
+ dict(id='t3b1a', level='B1', prompt="If I ___ my exams, my parents will be really happy.", opts=["pass", "will pass", "passed", "would pass"]),
+ dict(id='t3b1b', level='B1', prompt="Our school ___ in 1965.", opts=["was built", "built", "has built", "is building"]),
+ dict(id='t3b1c', level='B1', prompt="The new student asked me where I ___.", opts=["lived", "did I live", "do I live", "have I lived"]),
+ dict(id='t3b1d', level='B1', prompt="My parents never let me ___ out late on school nights.", opts=["stay", "to stay", "staying", "stayed"]),
+ dict(id='t3b1e', level='B1', prompt="I was just about to leave the house ___ my phone rang.", opts=["when", "until", "since", "during"]),
+ dict(id='t3b1f', level='B1', prompt="There's no ___ in arguing with the referee. He won't change his mind.", opts=["point", "idea", "way", "need"]),
  # B2
- dict(id='tg16', level='B2', prompt="If I had studied harder, I ___ the test.", opts=["would have passed", "would pass", "had passed", "will have passed"]),
- dict(id='tg17', level='B2', prompt="By the time the bell rang, we ___ the experiment.", opts=["had finished", "have finished", "will finish", "are finishing"]),
- dict(id='tg18', level='B2', prompt="Our teacher made us ___ the essay again.", opts=["write", "to write", "writing", "written"]),
- dict(id='tg19', level='B2', prompt="Despite ___ tired, she went to basketball practice.", opts=["being", "she was", "be", "to be"]),
- dict(id='tg20', level='B2', prompt="Our class ___ money for the local animal shelter.", opts=["raised", "rose", "grew", "lifted"]),
+ dict(id='t3b2a', level='B2', prompt="If we had left earlier, we ___ stuck in this traffic now.", opts=["wouldn't be", "won't be", "hadn't been", "aren't"]),
+ dict(id='t3b2b', level='B2', prompt="I regret ___ to my coach like that. I should apologise.", opts=["speaking", "to speak", "speak", "spoken"]),
+ dict(id='t3b2c', level='B2', prompt="By this time next year, we ___ all our final exams.", opts=["will have finished", "will be finishing", "have finished", "are finishing"]),
+ dict(id='t3b2d', level='B2', prompt="Our teacher made us ___ the essay again.", opts=["write", "to write", "writing", "written"]),
+ dict(id='t3b2e', level='B2', prompt="Despite ___ tired, she went to basketball practice.", opts=["being", "she was", "be", "to be"]),
+ dict(id='t3b2f', level='B2', prompt="She ___ down three invitations before she accepted this one.", opts=["turned", "put", "let", "broke"]),
  # C1
- dict(id='tg21', level='C1', prompt="Not only ___ the competition, but she also broke the national record.", opts=["did she win", "she won", "she did win", "won she"]),
- dict(id='tg22', level='C1', prompt="I'd rather you ___ my phone without asking.", opts=["didn't use", "don't use", "won't use", "not use"]),
- dict(id='tg23', level='C1', prompt="The results were ___ worse than we had expected.", opts=["considerably", "considerable", "consideration", "considerate"]),
- dict(id='tg24', level='C1', prompt="Had the bus been on time, we ___ the start of the film.", opts=["wouldn't have missed", "didn't miss", "hadn't missed", "won't have missed"]),
- dict(id='tg25', level='C1', prompt="The new rules ___ a lot of debate among students.", opts=["sparked", "lit", "fired", "burned"]),
+ dict(id='t3c1a', level='C1', prompt="Hardly had the concert started ___ the lights went out.", opts=["when", "after", "then", "that"]),
+ dict(id='t3c1b', level='C1', prompt="The police are believed ___ the suspect last night.", opts=["to have arrested", "to be arresting", "having arrested", "that they arrested"]),
+ dict(id='t3c1c', level='C1', prompt="I'd rather you ___ my phone without asking.", opts=["didn't use", "don't use", "won't use", "haven't used"]),
+ dict(id='t3c1d', level='C1', prompt="But ___ your help, I would never have finished the project.", opts=["for", "with", "by", "to"]),
+ dict(id='t3c1e', level='C1', prompt="His excuse was so far-___ that the whole class laughed.", opts=["fetched", "reached", "thrown", "carried"]),
+ dict(id='t3c1f', level='C1', prompt="She has a natural ___ for languages and picks them up quickly.", opts=["flair", "expertise", "knowledge", "wisdom"]),
 ]
 
 TEENS_READING = [
@@ -103,10 +104,10 @@ The answer, perhaps unsurprisingly, is that it depends. Studies of secondary sch
 The type of homework matters at least as much as the amount. Tasks that ask students to practise something they have just learned, or to prepare for the next lesson, tend to be more useful than work set simply because the timetable says homework is due. Several teachers interviewed for this article admitted that they had sometimes set homework mainly to satisfy parents, who might otherwise assume nothing was being done.
 
 Rather than abolishing homework, then, the evidence points towards setting less of it, but with a clearer purpose. Some schools have already moved in that direction, replacing daily worksheets with a single weekly project. Early reports suggest that students complete these more carefully, perhaps because they can see why they are doing them.""", qs=[
-  ("What does the research say about the amount of homework?", ["More than about 90 minutes a night adds little benefit", "Students should do at least two hours every night", "Homework has no effect on students' results", "The more homework students do, the better their grades"]),
-  ("Why does the writer mention sleep, sport and friends?", ["They also contribute to learning", "They are the main causes of stress", "They matter more than school", "They help students finish homework faster"]),
-  ("What did some teachers admit?", ["They had set homework partly to please parents", "They never check their students' homework", "They prefer weekly projects to worksheets", "They think homework should be abolished"]),
-  ("What is the writer's conclusion?", ["Homework should be reduced and given a clearer purpose", "Homework should be banned in secondary schools", "Parents should decide how much homework is set", "Students should choose their own homework"]),
+  ('What does the writer say about homework beyond an hour and a half a night?', ['It may cost more than it is worth', 'It only helps the strongest students', 'It improves results but harms friendships', 'It is common in most secondary schools']),
+  ('What do we learn about some of the teachers interviewed?', ["They gave homework for appearances' sake", 'They disagreed with the research findings', 'They felt parents set too much extra work', 'They had stopped checking daily worksheets']),
+  ('Which homework would the writer probably support?', ["A short task practising today's lesson", 'A worksheet set at the same time each day', 'A long task that keeps students busy', 'A task chosen because parents expect it']),
+  ('Why might students do the weekly projects more carefully?', ['They understand the reason for them', 'They are marked by stricter teachers', 'They take less time than worksheets', 'They can do them with their friends']),
  ]),
  dict(id='trC1', level='C1', title="The science of the teenage body clock", passage=
 """Ask any secondary school teacher about their first lesson of the day and you are likely to hear a familiar complaint: rows of students who seem physically present but mentally elsewhere. It is tempting to blame late-night gaming or endless scrolling, and screens undoubtedly play a part. Yet a substantial body of research suggests that something more fundamental is going on.
@@ -116,10 +117,10 @@ During adolescence, the body's internal clock shifts later. Melatonin, the hormo
 Some education authorities have responded by moving school start times later, and the results have been striking. Studies in several countries have reported improvements in attendance, mood and, in some cases, exam results. Critics point out, reasonably enough, that later starts create practical difficulties for families and transport systems, and that teenagers may simply stay up later to compensate. The evidence on this last point, however, is reassuring: in most studies, bedtimes changed little, while total sleep increased.
 
 None of this means that individual habits are irrelevant. But it does suggest that lecturing teenagers about willpower is unlikely to solve a problem that is, at least in part, written into their biology.""", qs=[
-  ("What is the writer's view of screens as the cause of tired students?", ["They play a part but do not fully explain the problem", "They are the main reason students are tired", "They have no effect on teenagers' sleep", "They matter more than school start times"]),
-  ("Why might a fifteen-year-old find it hard to sleep before midnight?", ["Their body releases melatonin later", "They need less sleep than adults", "They are naturally undisciplined", "They have too much homework"]),
-  ("What does the writer say about the worry that teenagers would go to bed later?", ["Research suggests it rarely happens", "It is the main reason schools have not changed", "It has been proved correct in most countries", "It causes problems for families and transport"]),
-  ("What does the final paragraph suggest?", ["Telling teenagers to try harder will not solve the problem alone", "Personal habits have no effect on sleep", "Schools should ban phones before bedtime", "Teenagers should choose their own start times"]),
+  ('What does the writer suggest about blaming screens?', ['It is understandable but incomplete', 'It is unfair to modern teenagers', 'It is supported by most of the studies', 'It is an excuse that teachers often use']),
+  ('What does the writer want us to conclude about a teenager who is awake at midnight?', ['Biology may explain it better than laziness', "Poor habits have changed the body's clock", 'Teenagers need less sleep than children do', 'Parents should send teenagers to bed earlier']),
+  ('How does the writer respond to critics of later start times?', ['By accepting some points and answering another', 'By showing that all of their fears are unfounded', 'By arguing that transport can easily be changed', 'By admitting that the evidence is on their side']),
+  ("What is the writer's attitude to lecturing teenagers about willpower?", ['It misses an important part of the cause', 'It works if it is done at the right time', 'It should be left to parents, not schools', "It makes teenagers' sleep problems worse"]),
  ]),
 ]
 
@@ -180,10 +181,10 @@ TEENS_LISTENING = [
   ('af_heart', "I'm going to study computer science at university. But first, I want to make the app work better for students with dyslexia, because a few users have told me the screens are hard to read. "
                "I think that's more important than adding new features."),
  ], qs=[
-  ("What makes Ella's app different from a normal revision timetable?", ["It changes the plan when students fall behind", "It uses lots of different colours", "It chooses exam dates for students", "It teaches students how to code"]),
-  ("What problem did Ella have last year?", ["She didn't follow the plan she had made", "She couldn't make a revision plan", "She failed her computer science exam", "She had no time to study at all"]),
-  ("What does Ella say about her computer science teacher?", ["The teacher helped whenever she had a problem", "The teacher taught her everything she knows", "The teacher told her to give up the app", "The teacher gave her the idea for the app"]),
-  ("What is Ella's next priority for the app?", ["Making it easier to read for students with dyslexia", "Adding new features for users", "Selling it to universities", "Translating it into other languages"]),
+  ("What does Ella see as the app's most important feature?", ['It adapts when things go wrong', 'It makes planning look attractive', 'It chooses which topics to revise', 'It reminds users of exam dates']),
+  ("What did Ella learn from last year's revision timetable?", ['Keeping to a plan is the hard part', 'Colourful plans are easy to follow', 'She had started to revise too late', 'Making a plan is a waste of time']),
+  ('How did Ella feel while she was learning to code?', ['Discouraged at times', 'Confident throughout', 'Bored by the course', 'Annoyed with her teacher']),
+  ('What does Ella think matters most for the app now?', ['Helping users who find it hard to read', 'Adding functions that users have asked for', 'Getting more students to download it', 'Preparing a version for universities']),
  ]),
  dict(id='tlC1', level='C1', title="A talk: why cramming doesn't work", speed=1.02, pause=0.14, lines=[
   ('af_heart', "Let me start with a confession. The night before my own final exams, I stayed up until three in the morning, reading my notes over and over again. "
@@ -198,10 +199,10 @@ TEENS_LISTENING = [
                "Cramming, by contrast, feels great. So if there's one message I'd like you to take away, it's this. "
                "When it comes to learning, the feeling of progress and actual progress are often two very different things."),
  ], qs=[
-  ("Why does the speaker mention her own exams?", ["To show that passing doesn't mean long-term learning", "To prove that cramming never works", "To explain why she studied psychology", "To show how difficult her exams were"]),
-  ("According to the speaker, why does rereading feel effective?", ["Familiarity is mistaken for understanding", "It moves information into long-term memory", "It helps students sleep better", "Psychologists recommend it"]),
-  ("Why are the gaps in spaced practice important?", ["Recalling half-forgotten material strengthens memory", "They give students time to relax", "They stop students getting bored", "They let students cover more topics"]),
-  ("What is the speaker's main message?", ["Feeling that you are learning is not the same as learning", "Students should never study the night before an exam", "Spaced practice feels more comfortable than cramming", "Short-term memory is more useful than people think"]),
+  ("What does the speaker's story about her exams show?", ['Passing is not proof of learning', 'Working at night is unhealthy', 'Reading notes is a waste of time', 'Exams fail to measure effort']),
+  ('What mistake do people make when they reread their notes?', ['They confuse recognising with knowing', 'They read too quickly to concentrate', 'They choose material that is too easy', 'They forget which parts they have read']),
+  ('What is surprising about the gaps in spaced practice?', ['Forgetting a little helps us remember', 'Longer gaps always give better results', 'They make studying feel more enjoyable', 'They are as useful as studying all night']),
+  ('Why do students often prefer cramming, according to the speaker?', ['It gives a false sense of progress', 'It leaves more time for other things', 'It has worked well for their teachers', 'It is the method they were taught']),
  ]),
 ]
 

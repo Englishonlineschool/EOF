@@ -13,7 +13,7 @@
     email:'englishonlineforum@gmail.com', site:'www.englishonlineforum.com', url:'https://www.englishonlineforum.com'
   };
   var LEVELS = ['A1','A2','B1','B2','C1'];
-  var LEVEL_FULL = { A1:'Beginner', A2:'Elementary', B1:'Intermediate', B2:'Upper-Intermediate', C1:'Advanced' };
+  var LEVEL_FULL = { A1:'Beginner', A2:'Elementary', B1:'Intermediate', B2:'Upper-Intermediate', C1:'Advanced', C2:'Proficient' };
 
   var CAN_DO = {
     A1: ['Understand familiar words and very simple sentences, for example on signs, notices and short messages.',
@@ -35,7 +35,11 @@
     C1: ['Understand long, demanding texts and recognise implicit meaning and the writer\u2019s attitude.',
          'Follow extended speech even when it is not clearly structured and ideas are only implied.',
          'Express yourself fluently and spontaneously without much obvious searching for words.',
-         'Use English flexibly and effectively for social, academic and professional purposes.']
+         'Use English flexibly and effectively for social, academic and professional purposes.'],
+    C2: ['Understand virtually everything you read, including abstract, complex or literary texts.',
+         'Follow any kind of spoken English, including irony and implied meaning, at natural speed.',
+         'Bring together information from different sources and rebuild the arguments clearly.',
+         'Tell apart fine shades of meaning, even in complex situations.']
   };
   var TIPS = {
     uoe: 'Grammar & vocabulary: review the key structures of your level and learn new words in phrases (collocations), not as single words.',
@@ -137,6 +141,7 @@
     }
 
     var W = 210, H = 297, CX = W/2, now = r.issuedOn ? new Date(r.issuedOn) : new Date(), id = r.resultId || resultId(r, now);
+    var V3 = (r.version || 0) >= 3, RES = V3 ? 'ESTIMATED LEVEL' : 'OFFICIAL RESULT';   // older results keep their original wording
     var LV = r.levels || LEVELS, LN = r.levelNames || LEVEL_FULL, S = r.school || null;
     // Names the embedded font can't draw (e.g. Cyrillic) are drawn as an image on the certificate line;
     // in running text we use a Latin transliteration, or "this student" for other scripts.
@@ -172,8 +177,8 @@
 
     /* Title block */
     ink(BRAND.red); font('Poppins','bold',8.6);
-    var eyebrow = r.isDemo ? 'GENERAL ENGLISH DEMO TEST \u2022 INDICATIVE RESULT' : 'GENERAL ENGLISH PLACEMENT TEST \u2022 OFFICIAL RESULT';
-    if(S){ eyebrow = (r.isDemo ? 'SCHOOLS DEMO TEST \u2022 ' : 'PLACEMENT TEST FOR SCHOOLS \u2022 ') + S.band.toUpperCase() + (r.isDemo ? ' \u2022 INDICATIVE RESULT' : ' \u2022 OFFICIAL RESULT'); }
+    var eyebrow = r.isDemo ? 'GENERAL ENGLISH DEMO TEST \u2022 INDICATIVE RESULT' : 'GENERAL ENGLISH PLACEMENT TEST \u2022 ' + RES;
+    if(S){ eyebrow = (S.band === 'School' ? (r.isDemo ? 'SCHOOL PLACEMENT TEST \u2022 DEMO' : 'SCHOOL PLACEMENT TEST') : (r.isDemo ? 'SCHOOLS DEMO TEST \u2022 ' : 'PLACEMENT TEST FOR SCHOOLS \u2022 ') + S.band.toUpperCase()) + (r.isDemo ? ' \u2022 INDICATIVE RESULT' : ' \u2022 ' + RES); }
     spaced(eyebrow, CX, 74, 0.9, 'center');
     ink(BRAND.grey); font('Poppins','normal',10); doc.text('This result is presented to', CX, 82.5, {align:'center'});
 
@@ -187,7 +192,7 @@
       doc.addImage(im.data, 'PNG', CX - w/2, 99 - h, w, h);
     }
     fill(BRAND.red); doc.roundedRect(CX-12, 102, 24, 1.2, 0.6, 0.6, 'F');
-    if(S){ ink(BRAND.grey); font('PoppinsMed','normal',9); doc.text((S.grade ? 'Grade ' + S.grade + '   \u2022   ' : '') + S.band + ' (Grades ' + S.grades + ')', CX, 108.6, {align:'center'}); }
+    if(S){ ink(BRAND.grey); font('PoppinsMed','normal',9); doc.text((S.grade ? 'Grade ' + S.grade + '   \u2022   ' : '') + (S.band === 'School' ? 'Grades ' + S.grades : S.band + ' (Grades ' + S.grades + ')'), CX, 108.6, {align:'center'}); }
 
     /* Score ring \u2014 same gradient as the website badge */
     var cy = 132 + dy, R = 23, T = 5.2, seg = 180, start = -40*Math.PI/180;
@@ -243,11 +248,11 @@
     fill(BRAND.red); doc.roundedRect(x0, yb, 1.6, bh, 0.8, 0.8, 'F');
     ink(BRAND.navy); font('Poppins','bold',10.5);
     if(S){
-      doc.text(r.isDemo ? 'Next step: take the full Placement Test for Schools' : 'Next step: book a place in a ' + S.group, x0+7, yb+7.4);
+      doc.text(r.isDemo ? 'Next step: take the full ' + (S.test || 'Placement Test for Schools') : 'Next step: book a place in a ' + S.group, x0+7, yb+7.4);
       ink(BRAND.text); font('Poppins','normal',8.8);
       if(r.isDemo){
         doc.text('This demo gives an indicative level only. The full ' + S.band + ' test (' + S.fullMinutes + ' minutes) gives', x0+7, yb+12.6);
-        doc.text('an official CEFR result and a detailed report for parents.', x0+7, yb+16.8);
+        doc.text((V3 ? 'a full CEFR placement level and a detailed report for parents.' : 'an official CEFR result and a detailed report for parents.'), x0+7, yb+16.8);
       } else {
         doc.text('Send this PDF to us on WhatsApp (' + BRAND.phoneDisplay + ') and our team will match', x0+7, yb+12.6);
         doc.text(first + ' with the right group, teacher and timetable. Full details on page 2.', x0+7, yb+16.8);
@@ -255,11 +260,11 @@
       ink(BRAND.grey); font('PoppinsMed','normal',8.2);
       doc.text('Cambridge English reference: ' + S.cambridge, x0+7, yb+21.2);
     } else {
-    doc.text(r.isDemo ? 'Next step: take the 60-minute General English Placement Test' : 'Next step: book your ' + r.level + ' class', x0+7, yb+7.4);
+    doc.text(r.isDemo ? 'Next step: take the ' + (V3 ? '70' : '60') + '-minute General English Placement Test' : 'Next step: book your ' + r.level + ' class', x0+7, yb+7.4);
     ink(BRAND.text); font('Poppins','normal',8.8);
     if(r.isDemo){
       doc.text('This demo gives an indicative level only. The full General English test gives your', x0+7, yb+12.6);
-      doc.text('official CEFR result and a detailed skills report.', x0+7, yb+16.8);
+      doc.text((V3 ? 'full CEFR placement level and a detailed skills report.' : 'official CEFR result and a detailed skills report.'), x0+7, yb+16.8);
     } else {
       doc.text('Send this PDF to us on WhatsApp (' + BRAND.phoneDisplay + ') and our team will', x0+7, yb+12.6);
       doc.text('match you with the right teacher and timetable. Full details on page 2.', x0+7, yb+16.8);
@@ -269,6 +274,7 @@
     /* Footer */
     ink(BRAND.grey); font('Poppins','normal',8);
     doc.text(r.isDemo ? 'DEMO RESULT \u2014 indicative only. This is not an official placement or a certificate of English proficiency.'
+                      : V3 ? 'Estimated EOF placement level, linked to the CEFR. It is not an official CEFR certificate or qualification.'
                       : (S ? 'Official EOF placement result for schools, aligned to the CEFR. It is not a certificate of English proficiency.'
                            : 'Official EOF placement result, aligned to the CEFR. It is not a certificate of English proficiency.'), CX, 273.8, {align:'center'});
     function footer(){
@@ -343,7 +349,7 @@
           focus.push(First + '\u2019s skills are well balanced, so ' + first + ' is ready to move on across all areas of a ' + r.level + ' course.');
         }
         if(weak && S.tips) focus.push(S.tips[weak.key] || '');
-        focus.push('Speaking and writing are not part of this online test. The teacher will check them in the first lesson and confirm the group.');
+        focus.push(V3 ? 'Speaking and writing are not part of this online test, so this level describes grammar, vocabulary, reading and listening.' : 'Speaking and writing are not part of this online test. The teacher will check them in the first lesson and confirm the group.');
       } else {
       if(strong && weak && strong.pct - weak.pct >= 8){
         focus.push('Your strongest area is ' + strong.label.toLowerCase() + ' (' + strong.level + '). Your priority should be ' + weak.label.toLowerCase() + ' (' + weak.level + ').');
@@ -351,7 +357,7 @@
         focus.push('Your skills are well balanced, so you are ready to move on across all areas of your ' + r.level + ' course.');
       }
       if(weak) focus.push(TIPS[weak.key] || '');
-      focus.push('Speaking and writing are not part of this online test. Your teacher will check them in your first lesson and confirm your class.');
+      focus.push(V3 ? 'Speaking and writing are not part of this online test, so this level describes your grammar, vocabulary, reading and listening.' : 'Speaking and writing are not part of this online test. Your teacher will check them in your first lesson and confirm your class.');
       }
       focus.forEach(function(t){
         if(!t) return;
@@ -363,7 +369,7 @@
 
       /* score bands */
       h2('How to read your score');
-      var BANDS = (S && S.bands) || [['A1','0\u201319'],['A2','20\u201339'],['B1','40\u201359'],['B2','60\u201379'],['C1','80\u2013100']];
+      var BANDS = (S && S.bands) || r.bands || [['A1','0\u201319'],['A2','20\u201339'],['B1','40\u201359'],['B2','60\u201379'],['C1','80\u2013100']];
       var bw2 = TW/BANDS.length;
       BANDS.forEach(function(bd, k){
         var bx = X + k*bw2, on = bd[0] === r.level;
@@ -376,7 +382,7 @@
       /* test details */
       h2('Test details');
       var det = [
-        ['Test', S ? S.testDesc : 'General English Placement Test (60 minutes): grammar, reading, listening'],
+        ['Test', S ? S.testDesc : 'General English Placement Test (' + (r.testMinutes || 60) + ' minutes): grammar, reading, listening'],
         ['Date', fmtDate(now)],
         ['Time taken', (r.minutes||'\u2014') + (r.minutes === 1 ? ' minute' : ' minutes') + (r.timedOut ? ' (time limit reached)' : '')],
         ['Questions answered', (r.answered!=null ? r.answered : '\u2014') + ' of ' + (r.total!=null ? r.total : '\u2014')],
@@ -390,11 +396,11 @@
       });
       y += 3;
       ink(BRAND.grey); font('Poppins','normal',7.4);
-      doc.text(doc.splitTextToSize('How this test is scored: every question is linked to a CEFR level, and your answers are analysed together with a statistical model that corrects for lucky guesses. Your level reflects the pattern of all your answers, not just your total number of correct answers.', TW), X, y+2, {lineHeightFactor:1.45});
+      doc.text(doc.splitTextToSize(V3 ? 'How this test is scored: every question is linked to a CEFR level, and a statistical model that corrects for lucky guesses analyses all your answers together. To be placed at a level, a student must also answer more than half of the questions at that level correctly. Unanswered questions count as wrong.' : 'How this test is scored: every question is linked to a CEFR level, and your answers are analysed together with a statistical model that corrects for lucky guesses. Your level reflects the pattern of all your answers, not just your total number of correct answers.', TW), X, y+2, {lineHeightFactor:1.45});
       footer();
     }
 
-    var pre = S ? ('EOF-Schools-' + S.band + (r.isDemo ? '-DEMO-Result-' : '-Result-')) : (r.isDemo ? 'EOF-DEMO-Result-' : 'EOF-Result-');
+    var pre = S ? ((S.band === 'School' ? 'EOF-School-Placement' : 'EOF-Schools-' + S.band) + (r.isDemo ? '-DEMO-Result-' : '-Result-')) : (r.isDemo ? 'EOF-DEMO-Result-' : 'EOF-Result-');
     return { doc:doc, id:id, fileName: pre + safeFile(name) + '-' + r.level + '.pdf' };
   }
 
@@ -463,7 +469,7 @@
      - students/{sid}/results: if a student is logged in on this device, also saved to her account.
      The full result object is stored, so the admin rebuilds exactly the same PDF (same date and Result ID). */
   function clean(r){
-    var keep = ['name','contact','testType','testLabel','isDemo','level','pct','theta','desc','pdfDesc','skills','answered','total','correct','minutes','timedOut','school','levels','levelNames','idPrefix','resultId','issuedOn'];
+    var keep = ['name','contact','testType','testLabel','isDemo','level','pct','theta','desc','pdfDesc','skills','answered','total','correct','minutes','timedOut','school','levels','levelNames','bands','version','items','testMinutes','idPrefix','resultId','issuedOn'];
     var o = {}; keep.forEach(function(k){ if(r[k] !== undefined && r[k] !== null) o[k] = r[k]; });
     o.name = String(o.name || 'Student').slice(0, 120); if(o.contact) o.contact = String(o.contact).slice(0, 200);
     return JSON.parse(JSON.stringify(o));
