@@ -583,6 +583,7 @@
         var sz = document.getElementById('eofPdfSize'); if(sz){ sz.textContent = Math.max(1, Math.round(state.blob.size/1024)) + ' KB'; }
         var p = document.getElementById('eofPdfPrompt'); if(p){ p.classList.add('ready'); }
         notifyAdmin(r, state.blob, out.fileName);
+        if(window.EOFSurvey) window.EOFSurvey.offer(r);          // optional student questionnaire, once the PDF is ready
         return out;
       }).catch(function(err){
         console.error('EOF PDF', err);

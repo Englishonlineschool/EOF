@@ -42,6 +42,8 @@ textarea.txt{min-height:96px;resize:vertical}
 .err{color:#b3261e;font-size:14px;font-weight:500;margin:10px 0 0;clear:both}.err:empty{display:none}
 .send{font:600 17px Poppins,Arial,sans-serif;color:#fff;background:var(--red);border:0;border-radius:999px;padding:15px 36px;min-height:52px;cursor:pointer}
 .send:hover{background:#b92b22}.send:disabled{opacity:.6}
+.auto{margin:0 0 16px;padding:12px 16px;border-radius:12px;background:#e8edf9;color:var(--navy);font-size:15px}
+#details{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:12px 20px;margin:18px 0 0;padding-top:16px;border-top:1px solid #e8ecf4}#details dt{font-size:13.5px;color:#5a6278}#details dd{margin:0;font-weight:500;overflow-wrap:anywhere}
 .small{font-size:14px;color:#5a6278}.small a{color:var(--blue)}
 .done h2{font:600 30px/1.15 Fraunces,Georgia,serif;color:var(--navy);margin:0 0 8px}
 [hidden]{display:none!important}
@@ -62,6 +64,9 @@ const T = {
   title: ['Tell us about your English', 'Bize İngilizcenizden bahsedin', 'Расскажите о своём английском'],
   intro: ['You’ve taken your placement test. These questions take about three minutes and help us write feedback that fits you.', 'Seviye tespit sınavını tamamladınız. Bu sorular yaklaşık üç dakika sürer ve size uygun bir geri bildirim hazırlamamıza yardımcı olur.', 'Вы прошли тест на определение уровня. Вопросы займут около трёх минут и помогут нам подготовить отзыв именно для вас.'],
   name: ['Your full name', 'Adınız ve soyadınız', 'Имя и фамилия'], contact: ['WhatsApp number or email', 'WhatsApp numarası veya e-posta', 'Номер WhatsApp или e-mail'],
+  fromTest: ['We filled in your details from your placement test. You can change them if something is wrong.', 'Bilgilerinizi seviye tespit sınavınızdan doldurduk. Yanlış bir şey varsa değiştirebilirsiniz.', 'Мы заполнили ваши данные из теста. Если что-то неверно, вы можете это исправить.'],
+  fromAccount: ['We filled in your details from your EOF account. You can change your name or contact if something is wrong.', 'Bilgilerinizi EOF hesabınızdan doldurduk. Yanlış bir şey varsa adınızı veya iletişim bilginizi değiştirebilirsiniz.', 'Мы заполнили ваши данные из аккаунта EOF. Если что-то неверно, вы можете исправить имя или контакт.'],
+  dTest: ['Test', 'Sınav', 'Тест'], dLevel: ['Estimated level', 'Tahmini seviye', 'Примерный уровень'], dGrade: ['Grade', 'Sınıf', 'Класс'], dNumber: ['Student number', 'Öğrenci numarası', 'Номер ученика'], dEmail: ['Email', 'E-posta', 'E-mail'], dPhone: ['WhatsApp / phone', 'WhatsApp / telefon', 'WhatsApp / телефон'], dCity: ['City', 'Şehir', 'Город'], dCourse: ['Course', 'Kurs', 'Курс'],
   many: ['Choose all that apply.', 'Uygun olanların hepsini seçin.', 'Выберите все подходящие варианты.'], optional: ['Optional', 'İsteğe bağlı', 'Необязательно'],
   rate: ['1 = not confident, 5 = very confident', '1 = hiç güvenmiyorum, 5 = çok güveniyorum', '1 = совсем не уверенно, 5 = очень уверенно'],
   need: ['Please answer this question.', 'Lütfen bu soruyu yanıtlayın.', 'Пожалуйста, ответьте на этот вопрос.'], badContact: ['Please enter a WhatsApp number with the country code, or an email address.', 'Lütfen ülke koduyla bir WhatsApp numarası veya e-posta adresi girin.', 'Укажите номер WhatsApp с кодом страны или e-mail.'],
@@ -86,14 +91,14 @@ const REQUIRED = ['test', 'felt', 'why', 'confidence', 'time'];
 const $ = id => document.getElementById(id), form = $('form');
 let L = 0;
 const t = k => `<span data-t="${k}"></span>`, tq = (i, j) => `<span data-q="${i}${j == null ? '' : ',' + j}"></span>`;
-form.innerHTML = `<div class="q two"><div><label class="lab" for="name">${t('name')}</label><input class="txt" id="name" autocomplete="name" maxlength="120"><p class="err" id="e-name" role="alert"></p></div><div><label class="lab" for="contact">${t('contact')}</label><input class="txt" id="contact" maxlength="200"><p class="err" id="e-contact" role="alert"></p></div></div>` +
+form.innerHTML = `<div class="q"><p class="auto" id="auto" hidden></p><div class="two"><div><label class="lab" for="name">${t('name')}</label><input class="txt" id="name" autocomplete="name" maxlength="120"><p class="err" id="e-name" role="alert"></p></div><div><label class="lab" for="contact">${t('contact')}</label><input class="txt" id="contact" maxlength="200"><p class="err" id="e-contact" role="alert"></p></div></div><dl id="details" hidden></dl></div>` +
   Q.map(([id, kind, , opts], i) => kind === 'text'
     ? `<div class="q"><label class="lab" for="${id}">${tq(i)}</label><p class="hint">${t('optional')}</p><textarea class="txt" id="${id}" maxlength="1000"></textarea></div>`
     : `<fieldset class="q" id="q-${id}"><legend>${tq(i)}</legend>${kind === 'many' ? `<p class="hint">${t('many')}</p>` : kind === 'rate' ? `<p class="hint">${t('rate')}</p>` : ''}` +
       (kind === 'rate' ? opts.map((o, j) => `<div class="rate" role="radiogroup" aria-labelledby="r-${j}"><span id="r-${j}">${tq(i, j)}</span><div class="opts">${[1, 2, 3, 4, 5].map(n => `<label><input type="radio" id="${id}-${j}-${n}" name="${id}-${j}" value="${n}"><span>${n}</span></label>`).join('')}</div></div>`).join('')
         : `<div class="opts">${opts.map((o, j) => `<label><input type="${kind === 'many' ? 'checkbox' : 'radio'}" id="${id}-${j}" name="${id}" value="${j}">${tq(i, j)}</label>`).join('')}</div>`) +
       `<p class="err" id="e-${id}" role="alert"></p></fieldset>`).join('') +
-  `<p class="small">${t('privacy')} <a href="eof-privacy-policy.html" data-t="policy"></a></p><button class="send" id="send"><span data-t="send"></span></button><p class="err" id="e-send" role="alert"></p>`;
+  `<p class="small">${t('privacy')} <a href="eof-privacy-policy.html" target="_blank" rel="noopener" data-t="policy"></a></p><button class="send" id="send"><span data-t="send"></span></button><p class="err" id="e-send" role="alert"></p>`;
 function setLang(n) {
   L = n; document.documentElement.lang = ['en', 'tr', 'ru'][n];
   document.querySelectorAll('[data-t]').forEach(e => { e.textContent = T[e.dataset.t][n]; });
@@ -104,10 +109,25 @@ function setLang(n) {
 document.querySelectorAll('.langs button').forEach((b, i) => b.addEventListener('click', () => { setLang(i); try { localStorage.setItem('eof_lang', b.dataset.l); } catch (e) {} }));
 let saved = null; try { saved = localStorage.getItem('eof_lang'); } catch (e) {}
 setLang(Math.max(0, ['en', 'tr', 'ru'].indexOf(saved || (navigator.language || 'en').slice(0, 2))));
+// Details we already know: from the test just taken (same student, same browser tab) and, if she is logged in, from her EOF account.
+let known = {};
+function useKnown(k) {
+  known = { ...known, ...Object.fromEntries(Object.entries(k).filter(([, v]) => v !== '' && v != null)) };
+  if (known.name) $('name').value = known.name;
+  const reach = known.phone || known.email || known.contact; if (reach) $('contact').value = reach;
+  if (known.testLabel) { const j = /junior/i.test(known.testLabel) ? 0 : /school/i.test(known.testLabel) ? 1 : 2; $('test-' + j).checked = true; $('q-test').hidden = true; }
+  const src = known.account ? 'fromAccount' : known.name || known.testLabel ? 'fromTest' : '';
+  if (src) { $('auto').dataset.t = src; $('auto').textContent = T[src][L]; $('auto').hidden = false; }
+  const rows = [['dNumber', known.studentNumber], ['dEmail', known.account && known.email], ['dPhone', known.account && known.phone], ['dCity', known.city], ['dCourse', known.course], ['dTest', known.testLabel], ['dGrade', known.grade], ['dLevel', known.level && known.level + (known.pct != null ? ` (${known.pct}/100)` : '')]].filter(x => x[1]);
+  $('details').replaceChildren(...rows.map(([k2, v]) => { const d = document.createElement('div'), t2 = document.createElement('dt'), v2 = document.createElement('dd'); t2.dataset.t = k2; t2.textContent = T[k2][L]; v2.textContent = v; d.append(t2, v2); return d; })); $('details').hidden = !rows.length;
+}
+const inPopup = window.parent !== window;
+if (inPopup) { try { useKnown(JSON.parse(sessionStorage.getItem('eofSurvey')) || {}); } catch (e) {} }
+window.addEventListener('load', async () => { try { const a = window.EOFAccountDetails && await window.EOFAccountDetails(); if (a) useKnown({ ...a, account: true, ...(inPopup && known.testLabel ? { testLabel: known.testLabel, level: known.level, pct: known.pct, grade: known.grade } : {}) }); } catch (e) { console.warn(e); } });
 const okContact = v => /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(v) || (/^\+?[\d\s().-]{7,22}$/.test(v) && v.replace(/\D/g, '').length >= 7);
 // Answers are always kept in English, whatever language the student reads.
 function collect() {
-  const a = { name: $('name').value.trim(), contact: $('contact').value.trim(), language: ['English', 'Turkish', 'Russian'][L], answers: [] };
+  const a = { name: $('name').value.trim(), contact: $('contact').value.trim(), language: ['English', 'Turkish', 'Russian'][L], known, answers: [] };
   Q.forEach(([id, kind, q, opts]) => {
     let v;
     if (kind === 'text') v = $(id).value.trim();
@@ -127,7 +147,7 @@ form.addEventListener('submit', async e => {
   try {
     if (!window.EOFSendQuestionnaire) throw new Error('not connected');
     await window.EOFSendQuestionnaire(a);
-    form.hidden = true; $('done').hidden = false; $('done').focus({ preventScroll: true }); window.scrollTo(0, 0);
+    form.hidden = true; $('done').hidden = false; $('done').focus({ preventScroll: true }); window.scrollTo(0, 0); if (inPopup) window.parent.postMessage('eof-survey-done', location.origin);
   } catch (x) { console.warn(x); $('e-send').textContent = T.failed[L]; }
   b.disabled = false; b.firstChild.textContent = T.send[L];
 });
