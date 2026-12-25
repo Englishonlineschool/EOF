@@ -2168,22 +2168,20 @@ button.portal-pill{border:0;cursor:pointer;font-family:inherit;}
 <!-- ================= HOLIDAY ANNOUNCEMENT (hides itself from 12 Jan 2027) ================= -->
 <style>
   .hol{background:var(--bg-secondary); padding:44px 0;}
-  .hol-card{position:relative; display:grid; grid-template-columns:1fr 210px; gap:38px; align-items:end; background:var(--accent); border-radius:22px; padding:0 48px 0 44px; color:#fff; overflow:hidden; border-top:7px solid var(--red);}
-  .hol-card>img{width:210px; height:auto; margin:26px 0 -16px; order:2;}
-  .hol-txt{padding:34px 0 36px; align-self:center;}
-  .hol-txt h2{color:#fff; font-size:33px; margin:0 0 10px;}
-  .hol-txt p{color:#DCE4F5; margin:0 0 20px; max-width:640px;}
-  .hol-row{display:flex; flex-wrap:wrap; gap:14px; margin-bottom:22px;}
-  .hol-row div{background:rgba(255,255,255,.1); border-radius:12px; padding:13px 20px; flex:0 1 auto;}
+  .hol-card{background:#EFE8EE url('assets/img/eof-christmas-scene.webp') right bottom/auto 100% no-repeat; border-radius:22px; overflow:hidden; border-top:7px solid var(--red); box-shadow:0 20px 44px rgba(22,38,77,.12);}
+  .hol-txt{padding:42px 0 44px 46px; width:62%;}
+  .hol-txt h2{font-size:35px; margin:0 0 10px;}
+  .hol-txt p{margin:0 0 20px; max-width:560px;}
+  .hol-row{display:flex; flex-wrap:wrap; gap:14px; margin-bottom:24px;}
+  .hol-row div{background:var(--accent); color:#fff; border-radius:12px; padding:13px 20px;}
   .hol-row span{display:block; font-size:14px; color:#DCE4F5;}
   .hol-row b{font-size:20px; font-weight:600;}
   .hol-btn{display:inline-block; background:#D23327; color:#fff; font-weight:600; font-size:15px; padding:13px 28px; border-radius:999px; transition:background .2s ease;}
   .hol-btn:hover{background:var(--red-dark);}
-  @media (max-width:760px){.hol{padding:28px 0;} .hol-card{grid-template-columns:1fr; padding:0 22px; gap:0;} .hol-txt{padding:26px 0 0;} .hol-txt h2{font-size:26px;} .hol-row div{flex:1 1 100%;} .hol-card>img{width:150px; margin:18px auto -14px;}}
+  @media (max-width:860px){.hol{padding:28px 0;} .hol-card{background-size:auto 390px; padding-bottom:380px; background-color:#D3CADB;} .hol-txt{width:auto; padding:28px 22px 26px; background:#fff;} .hol-txt h2{font-size:27px;} .hol-row div{flex:1 1 100%;}}
 </style>
 <section class="hol" id="holidays" aria-labelledby="holTitle">
-  <div class="container"><div class="hol-card">
-    <img src="assets/img/eof-mascot-festive.webp" width="540" height="841" alt="Linooks, the English Online Forum penguin, in a Santa hat, waving">
+  <div class="container"><div class="hol-card" role="group" aria-labelledby="holTitle">
     <div class="hol-txt">
       <h2 id="holTitle" data-i18n="hol.h2">Merry Christmas and a Happy New Year!</h2>
       <p data-i18n="hol.p">Thank you for learning with us this year. There are no regular lessons from 31 December 2026 to 10 January 2027.</p>
