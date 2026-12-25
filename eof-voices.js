@@ -1,14 +1,14 @@
 // Admin only: listen to sample voices for the listening tests and note which ones to use.
 // Choices stay in this browser; "Copy my feedback" puts them on the clipboard.
 const V = "eof-audio/samples/";
-const GROUPS = [
-  ["Women", "Voices already used in the listening tests.", [["female-emma", "Emma", "British"], ["female-alice", "Alice", "British"], ["female-lily", "Lily", "British"], ["female-heart", "Helen", "American"]]],
-  ["Men", "Voices already used in the listening tests.", [["male-george", "George", "British"], ["male-lewis", "Lewis", "British"], ["male-michael", "Michael", "American"], ["male-adam", "Adam", "American"], ["male-puck", "Daniel", "American"]]],
-  ["Girls", "New. Adult voices adjusted to sound like a child of about ten.", [["girl-1", "Maya", "American"], ["girl-2", "Sophie", "British"]]],
-  ["Boys", "New. Adult voices adjusted to sound like a child of about ten.", [["boy-1", "Leo", "American"], ["boy-2", "Max", "British"]]],
-  ["Sample listening test", "A girl and a boy talking, as in the Junior test.", [["children-dialogue", "Maya and Leo", "Conversation"]]]
+const GROUPS = [   // new or changed voices first; Lewis, Michael and the first two boys were rejected on 25 Dec 2026
+  ["Boys (about 10)", "New voices to replace the ones you rejected.", [["boy-3", "Leo", "American"], ["boy-4", "Max", "British"], ["boy-5", "Noah", "American"]]],
+  ["Teenage girls (about 15)", "New.", [["teen-girl-1", "Zoe", "American"], ["teen-girl-2", "Chloe", "British"], ["teen-girl-3", "Ruby", "American"]]],
+  ["Teenage boys (about 15)", "New.", [["teen-boy-1", "Ethan", "American"], ["teen-boy-2", "Oliver", "British"], ["teen-boy-3", "Ryan", "American"]]],
+  ["Conversations", "Hear the young voices together.", [["children-dialogue-2", "Maya and Leo", "Children"], ["teen-dialogue", "Zoe and Ethan", "Teenagers"]]],
+  ["Re-recorded listening tests", "Same words as before, without Lewis and Michael. The tests on the website still use the old recordings until you approve these.", [["new-lA2", "At the train station", "General English, A2: Adam and Emma"], ["new-lB2", "An interview about sleep", "General English, B2: George and Helen"], ["new-tlB2", "The teenage app designer", "School Placement Test, B2: Adam and Helen"], ["new-dtlC1", "A talk about failure", "School demo, C1: Adam"]]],
+  ["Already approved", "You can still change your mind.", [["female-emma", "Emma", "Woman, British"], ["female-alice", "Alice", "Woman, British"], ["female-lily", "Lily", "Woman, British"], ["female-heart", "Helen", "Woman, American"], ["male-george", "George", "Man, British"], ["male-adam", "Adam", "Man, American"], ["male-puck", "Daniel", "Man, American"], ["girl-1", "Maya", "Girl, American"], ["girl-2", "Sophie", "Girl, British"]]]
 ];
-const QUESTIONS = [["Why can't Leo go to the art club today?", "He has a swimming lesson"], ["What are they making?", "Posters for the school play"], ["Where will they meet tomorrow?", "In Room Six"]];
 const KEY = "eofVoiceFeedback";
 let fb = {}; try { fb = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { }
 const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(fb)); } catch (e) { } };
@@ -18,12 +18,11 @@ const CSS = `.vs-group{margin-bottom:22px}.vs-group h2{margin-bottom:2px}.vs-row
 
 export function renderVoices(host) {
   if (host.dataset.ready) return; host.dataset.ready = "1";
-  host.innerHTML = `<style>${CSS}</style><p class="hint" style="margin:0 0 16px">Listen to each voice, choose <b>Approve</b> or <b>Don't use</b>, and add a note if you like. Then press <b>Copy my feedback</b> and paste it to Claude.</p>` +
+  host.innerHTML = `<style>${CSS}</style><p class="hint" style="margin:0 0 16px">Listen to each voice, choose <b>Approve</b> or <b>Don't use</b>, and add a note if you like. When you finish, tell Claude to check, or press <b>Copy my feedback</b> and paste it.</p>` +
     GROUPS.map(([title, note, list]) => `<div class="card vs-group"><h2>${title}</h2><p class="hint">${note}</p>${list.map(([id, name, accent]) => `<div class="vs-row" data-id="${id}" data-name="${name}"><div><b>${name}</b><small>${accent}</small></div>
       <audio controls preload="none" src="${V}${id}.mp3" aria-label="${name}"></audio>
       <div class="vs-pick"><button type="button" class="btn btn-ghost btn-sm" data-v="Approve">Approve</button><button type="button" class="btn btn-ghost btn-sm" data-v="Don't use">Don't use</button></div>
-      <input class="input" type="text" placeholder="Your note, e.g. too fast" aria-label="Note about ${name}"></div>`).join("")}
-      ${title === "Sample listening test" ? `<ol style="margin:6px 0 0;padding-left:20px">${QUESTIONS.map(q => `<li>${q[0]} <b>${q[1]}</b></li>`).join("")}</ol>` : ""}</div>`).join("") +
+      <input class="input" type="text" placeholder="Your note, e.g. too fast" aria-label="Note about ${name}"></div>`).join("")}</div>`).join("") +
     `<button type="button" class="btn btn-primary" id="vsCopy">Copy my feedback</button> <span class="hint" id="vsMsg" role="status"></span><textarea class="input hidden" id="vsText" rows="8" readonly style="margin-top:12px"></textarea>`;
   host.querySelectorAll(".vs-row").forEach(row => {
     const id = row.dataset.id, s = fb[id] ||= {}, note = row.querySelector("input"), btns = [...row.querySelectorAll("button")];
