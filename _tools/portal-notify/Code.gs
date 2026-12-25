@@ -258,6 +258,9 @@ const MAX_REMIND_PER_RUN = 30;
 const DAY_KEYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const DAY_LONG = { Mon: 'Monday', Tue: 'Tuesday', Wed: 'Wednesday', Thu: 'Thursday', Fri: 'Friday', Sat: 'Saturday', Sun: 'Sunday' };
 
+// School holidays: no lesson reminders (students, parents, teachers) for lessons on these dates, both included (owner, 25 Dec 2026).
+const HOLIDAYS = [{ from: '2026-12-31', to: '2027-01-10' }];
+const onHoliday_ = function (iso) { return HOLIDAYS.some(function (h) { return iso >= h.from && iso <= h.to; }); };
 function sendReminders() {
   const lock = LockService.getScriptLock(); if (!lock.tryLock(5000)) return;
   try {
@@ -294,7 +297,7 @@ function planReminders_(now, props, opt) {
     const lessons = lessonsAround_(s, now);
     const t = tOf(s.teacher), ttz = teacherTz_(t), tcity = teacherCity_(t);
     lessons.forEach(function (L) {
-      if (L.far || L.status === 'cancelled' || L.status === 'rescheduled') return;
+      if (L.far || L.status === 'cancelled' || L.status === 'rescheduled' || onHoliday_(L.date)) return;
       const startMs = L.start.getTime(), mins = (startMs - now.getTime()) / 60000;
       const sLocal = localParts_(now, L.tz), sToday = sLocal.date;
       const info = lessonInfo_(L, s, t, ttz, tcity);
@@ -601,6 +604,43 @@ function send_(to, subject, text, html, attachments) {
   const o = { name: 'English Online Forum', htmlBody: html };   // only the PDF schedule is attached — logo and mascot are linked, not attached
   if (attachments && attachments.length) o.attachments = attachments;
   MailApp.sendEmail(to, subject, text, o);
+}
+
+// ---------- Christmas and New Year 2026 email from the school (run by hand, owner's request of 25 Dec 2026) ----------
+// holidayTest → one copy to the school. holidayList → only shows who would get it. holidaySend → every student (not left, not blocked,
+// email notifications on, not the demo account) and active teacher with an email, plus a copy to Mr. Mashel. Nobody can get it twice.
+function holidayPeople_() {
+  CacheService.getScriptCache().remove('students');
+  const seen = {}, out = [], add = function (first, to, role) { to = String(to || '').trim(); const k = to.toLowerCase(); if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(to) || seen[k]) return; seen[k] = 1; out.push({ first: first, to: to, role: role }); };
+  listStudents_().forEach(function (s) { if (wantsEmail_(s) && !/^EOF-DEMO/i.test(String(s.studentNumber || ''))) add(String(s.name || 'there').trim().split(/\s+/)[0], s.email, 'student'); });
+  list_('teachers').forEach(function (t) { if (t.active !== false && t.role !== 'admin') add((t.title ? String(t.title).replace(/\.?$/, '.') + ' ' : '') + String(t.name || '').trim().split(/\s+/)[0], t.email, 'teacher'); });
+  add('Mr. Mashel', MASHEL_EMAIL, 'copy');
+  return out;
+}
+function holidayMail_(p) {
+  const url = SITE + '/eof-blog-merry-christmas-2026.html', P = function (t) { return '<p style="margin:0 0 13px;line-height:1.55">' + t + '</p>'; };
+  const box = function (a, b, c, dark) { return '<td style="width:50%;padding:13px 15px;background:' + (dark ? '#16264D;color:#fff' : '#F4F6FA;color:#16264D') + ';border:3px solid #fff;vertical-align:top"><div style="font-size:12px">' + a + '</div><div style="font-size:18px;font-weight:bold;margin:3px 0">' + b + '</div><div style="font-size:12px">' + c + '</div></td>'; };
+  const lead = p.role === 'teacher' ? P('This is the holiday announcement we are sending to all our students today.') : '';
+  const paras = ['As the year draws to a close, all of us at English Online Forum would like to thank you. You joined lessons from different cities and time zones, asked thoughtful questions, and kept speaking even when the right word was hard to find. Your commitment and enthusiasm have made this a wonderful year, and your progress is something to be proud of.',
+    'There will be no regular lessons from 31 December 2026 to 10 January 2027, inclusive. Lessons up to and including 30 December go ahead as usual, and all classes start again on 11 January 2027.',
+    'We look forward to welcoming you back in January, ready for new goals, new conversations and new achievements.'];
+  const inner = '<img src="' + SITE + '/assets/img/eof-christmas-2026.jpg" width="522" alt="Merry Christmas and Happy New Year from English Online Forum. Last lesson: 30 December 2026. Lessons resume: 11 January 2027." style="display:block;width:100%;height:auto;margin:0 0 18px;border-radius:8px">' +
+    lead + P('<b style="font-size:18px;color:#16264D">Merry Christmas, and a joyful, prosperous New Year!</b>') + P(paras[0]) +
+    '<table role="presentation" style="width:100%;border-collapse:collapse;margin:0 0 13px"><tr>' + box('Last lesson before the holidays', '30 December 2026', 'Wednesday', false) + box('Lessons resume', '11 January 2027', 'Monday', true) + '</tr></table>' +
+    P('<b>' + paras[1].replace('inclusive. ', 'inclusive.</b> ')) + P(paras[2]) + '<p style="margin:0;line-height:1.55">Warmest wishes,<br><b>The English Online Forum team</b></p>';
+  const text = 'Hello ' + p.first + '!\n\n' + (lead ? 'This is the holiday announcement we are sending to all our students today.\n\n' : '') + 'Merry Christmas, and a joyful, prosperous New Year!\n\n' + paras[0] + '\n\nLast lesson before the holidays: 30 December 2026 (Wednesday)\nLessons resume: 11 January 2027 (Monday)\n\n' + paras[1] + '\n\n' + paras[2] + '\n\nWarmest wishes,\nThe English Online Forum team\n\n' + url;
+  send_(p.to, 'Merry Christmas and a Happy New Year from English Online Forum: holiday schedule', text, shell_(p.first, inner, url, 'Read it on our blog', ''));
+}
+function holidayTest() { holidayMail_({ first: 'EOF team', to: SCHOOL_EMAIL, role: 'copy' }); console.log('Test sent to the school. Emails left today: ' + MailApp.getRemainingDailyQuota()); }
+function holidayList() { const l = holidayPeople_(); console.log(l.length + ' people: ' + l.map(function (p) { return p.role + ' ' + p.first; }).join(', ') + '. Emails left today: ' + MailApp.getRemainingDailyQuota()); }
+function holidaySend() {
+  const props = PropertiesService.getScriptProperties(), done = [], bad = [];
+  holidayPeople_().forEach(function (p) {
+    const k = 'hol26:' + p.to.toLowerCase(); if (props.getProperty(k)) return;
+    props.setProperty(k, new Date().toISOString());
+    try { holidayMail_(p); done.push(p.role + ' ' + p.first); } catch (e) { props.deleteProperty(k); bad.push(p.role + ' ' + p.first + ' (' + e + ')'); }
+  });
+  console.log('Sent ' + done.length + ': ' + done.join(', ') + '. Failed ' + bad.length + (bad.length ? ': ' + bad.join(', ') : ''));
 }
 
 // SAMPLE (run by hand): emails Mr. Mashel (mashelauma@gmail.com) one example of each lesson email, made from
