@@ -558,7 +558,7 @@ document.querySelectorAll(".tab").forEach(t => t.addEventListener("click", () =>
   $("tab-tests").classList.toggle("hidden", t.dataset.tab !== "tests");
   $("tab-messages").classList.toggle("hidden", t.dataset.tab !== "messages");
   $("tab-voices").classList.toggle("hidden", t.dataset.tab !== "voices");
-  import("./eof-voices.js?v=4").then(m => t.dataset.tab === "voices" ? m.renderVoices($("tab-voices")) : m.stopVoices($("tab-voices"))).catch(() => { });
+  import("./eof-voices.js?v=5").then(m => t.dataset.tab === "voices" ? m.renderVoices($("tab-voices")) : m.stopVoices($("tab-voices"))).catch(() => { });
   if (t.dataset.tab === "messages") loadInbox();
   if (t.dataset.tab === "tests") loadTests();
   if (t.dataset.tab === "attendance") renderAttendance();

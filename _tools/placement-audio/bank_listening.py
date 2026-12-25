@@ -88,16 +88,16 @@ FULL_LISTENING = [
 
 DEMO_LISTENING = [
  dict(id='dlB1', level='B1', title='Planning a weekend trip', speed=0.95, pause=0.2, b=0.0, lines=[
-  ('bf_lily', "So, are we still going camping this weekend?"),
-  ('am_puck', "I'd like to, but have you seen the weather forecast? It's going to rain all day on Saturday."),
-  ('bf_lily', "Oh no. What about Sunday?"),
-  ('am_puck', "Sunday looks much better. Sunny in the morning, a bit cloudy later."),
-  ('bf_lily', "OK, so why don't we forget camping and just go for a day walk on Sunday? We could take the train to the lake."),
-  ('am_puck', "Good idea. The train's cheaper than petrol anyway. There's one at eight fifteen."),
-  ('bf_lily', "Eight fifteen on a Sunday? That's a bit early for me. Is there a later one?"),
-  ('am_puck', "The next one's at nine forty-five."),
-  ('bf_lily', "Perfect. I'll bring sandwiches if you bring something to drink."),
-  ('am_puck', "Deal. I'll meet you at the station at half past nine."),
+  ('bf_emma', "So, are we still going camping this weekend?"),
+  ('bm_george', "I'd like to, but have you seen the weather forecast? It's going to rain all day on Saturday."),
+  ('bf_emma', "Oh no. What about Sunday?"),
+  ('bm_george', "Sunday looks much better. Sunny in the morning, a bit cloudy later."),
+  ('bf_emma', "OK, so why don't we forget camping and just go for a day walk on Sunday? We could take the train to the lake."),
+  ('bm_george', "Good idea. The train's cheaper than petrol anyway. There's one at eight fifteen."),
+  ('bf_emma', "Eight fifteen on a Sunday? That's a bit early for me. Is there a later one?"),
+  ('bm_george', "The next one's at nine forty-five."),
+  ('bf_emma', "Perfect. I'll bring sandwiches if you bring something to drink."),
+  ('bm_george', "Deal. I'll meet you at the station at half past nine."),
  ], questions=[
   ("Why do they change their plans?", ["The weather will be bad on Saturday", "The campsite is closed this weekend", "The train tickets are too expensive", "The woman has to work on Saturday"]),
   ("How will they travel to the lake?", ["By train", "By car", "By bus", "On foot"]),
