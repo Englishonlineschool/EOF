@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Student questionnaire | English Online Forum</title>
+<meta name="description" content="A short questionnaire for English Online Forum students after the placement test.">
+<meta name="robots" content="noindex">
+<link rel="icon" href="favicon-32.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:wght@600&family=Poppins:wght@400;500;600&display=swap">
+<style>
+:root{--navy:#16264d;--blue:#3a57ab;--red:#d5342a;--ink:#232b3d;--soft:#f4f6fa;--line:#d5dbe8;color-scheme:light}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--soft);color:var(--ink);font:16px/1.55 Poppins,Arial,sans-serif;overflow-x:clip}
+.top{background:var(--navy);color:#fff}
+.top>div{max-width:760px;margin:auto;padding:26px 20px 92px}
+.brand{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.brand img{width:60px;height:60px;background:#fff;border-radius:50%;padding:3px}
+.brand b{display:block;font-weight:600;font-size:18px;line-height:1.3}.brand i{color:#f5aaa2;font-size:14px}
+.langs{margin-left:auto;display:flex;gap:4px}
+.langs button{font:600 14px Poppins,Arial,sans-serif;color:#fff;background:none;border:1.5px solid transparent;border-radius:999px;min-width:44px;min-height:44px;cursor:pointer}
+.langs button[aria-pressed=true]{border-color:#fff}
+h1{font:600 clamp(32px,6vw,44px)/1.1 Fraunces,Georgia,serif;margin:28px 0 10px;text-wrap:balance}
+.top p{margin:0;max-width:56ch;color:#dfe5f5}
+form,.done{max-width:760px;margin:-64px auto 0;padding:0 14px 48px}
+.q,.done section{background:#fff;border:0;border-radius:16px;box-shadow:0 6px 24px rgba(22,38,77,.08);padding:24px;margin:0 0 16px}
+.q legend,.q .lab{float:left;width:100%;display:block;font-weight:600;color:var(--navy);font-size:17px;line-height:1.4;margin:0 0 4px;padding:0}
+.q legend+*{clear:both}
+.hint{margin:0 0 12px;font-size:14px;color:#5a6278;clear:both}
+.opts{display:flex;flex-wrap:wrap;gap:10px;padding-top:8px;clear:both}
+.opts label{position:relative;cursor:pointer}
+.opts input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
+.opts span{display:block;border:1.5px solid var(--line);border-radius:999px;padding:10px 18px;min-height:44px;font-size:15px}
+.opts input:hover+span{border-color:var(--blue)}
+.opts input:checked+span{background:var(--navy);border-color:var(--navy);color:#fff}
+input:focus-visible+span,button:focus-visible,.txt:focus-visible{outline:3px solid #8fa5e0;outline-offset:2px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:16px}
+.txt{width:100%;font:16px/1.5 Poppins,Arial,sans-serif;color:var(--ink);background:#fff;border:1.5px solid var(--line);border-radius:12px;padding:12px 14px;min-height:48px;clear:both}
+textarea.txt{min-height:96px;resize:vertical}
+.rate{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 16px;align-items:center;padding:10px 0;border-top:1px solid #e8ecf4;clear:both}
+.rate .opts{padding:0;gap:6px;flex-wrap:nowrap}.rate .opts span{width:44px;height:44px;padding:0;display:grid;place-items:center}
+.err{color:#b3261e;font-size:14px;font-weight:500;margin:10px 0 0;clear:both}.err:empty{display:none}
+.send{font:600 17px Poppins,Arial,sans-serif;color:#fff;background:var(--red);border:0;border-radius:999px;padding:15px 36px;min-height:52px;cursor:pointer}
+.send:hover{background:#b92b22}.send:disabled{opacity:.6}
+.small{font-size:14px;color:#5a6278}.small a{color:var(--blue)}
+.done h2{font:600 30px/1.15 Fraunces,Georgia,serif;color:var(--navy);margin:0 0 8px}
+[hidden]{display:none!important}
+@media(max-width:480px){.rate{grid-template-columns:1fr}.rate .opts{justify-content:space-between}.q{padding:20px 18px}.langs{margin-left:0}}
+</style>
+</head>
+<body>
+<header class="top"><div>
+  <div class="brand"><img src="assets/img/eof-logo.png" alt=""><div><b>English Online Forum</b><i>Language is Freedom</i></div>
+    <div class="langs" role="group" aria-label="Language"><button type="button" data-l="en">EN</button><button type="button" data-l="tr">TR</button><button type="button" data-l="ru">RU</button></div></div>
+  <h1 data-t="title"></h1><p data-t="intro"></p>
+</div></header>
+<form id="form" novalidate></form>
+<div class="done" id="done" hidden tabindex="-1"><section><h2 data-t="thanks"></h2><p data-t="thanksText"></p></section></div>
+<script>
+{
+const T = {
+  title: ['Tell us about your English', 'Bize İngilizcenizden bahsedin', 'Расскажите о своём английском'],
+  intro: ['You’ve taken your placement test. These questions take about three minutes and help us write feedback that fits you.', 'Seviye tespit sınavını tamamladınız. Bu sorular yaklaşık üç dakika sürer ve size uygun bir geri bildirim hazırlamamıza yardımcı olur.', 'Вы прошли тест на определение уровня. Вопросы займут около трёх минут и помогут нам подготовить отзыв именно для вас.'],
+  name: ['Your full name', 'Adınız ve soyadınız', 'Имя и фамилия'], contact: ['WhatsApp number or email', 'WhatsApp numarası veya e-posta', 'Номер WhatsApp или e-mail'],
+  many: ['Choose all that apply.', 'Uygun olanların hepsini seçin.', 'Выберите все подходящие варианты.'], optional: ['Optional', 'İsteğe bağlı', 'Необязательно'],
+  rate: ['1 = not confident, 5 = very confident', '1 = hiç güvenmiyorum, 5 = çok güveniyorum', '1 = совсем не уверенно, 5 = очень уверенно'],
+  need: ['Please answer this question.', 'Lütfen bu soruyu yanıtlayın.', 'Пожалуйста, ответьте на этот вопрос.'], badContact: ['Please enter a WhatsApp number with the country code, or an email address.', 'Lütfen ülke koduyla bir WhatsApp numarası veya e-posta adresi girin.', 'Укажите номер WhatsApp с кодом страны или e-mail.'],
+  send: ['Send my answers', 'Yanıtlarımı gönder', 'Отправить ответы'], sending: ['Sending…', 'Gönderiliyor…', 'Отправляем…'], failed: ['Your answers were not sent. Please check your connection and try again.', 'Yanıtlarınız gönderilemedi. Bağlantınızı kontrol edip tekrar deneyin.', 'Ответы не отправлены. Проверьте соединение и попробуйте ещё раз.'],
+  privacy: ['We use your answers only to plan your lessons and feedback. If you’re under 18, please fill this in with a parent.', 'Yanıtlarınızı yalnızca derslerinizi ve geri bildiriminizi planlamak için kullanırız. 18 yaşından küçükseniz lütfen formu bir velinizle doldurun.', 'Мы используем ваши ответы только для планирования уроков и отзыва. Если вам нет 18 лет, заполните форму вместе с родителем.'], policy: ['Privacy Policy', 'Gizlilik Politikası', 'Политика конфиденциальности'],
+  thanks: ['Thank you!', 'Teşekkürler!', 'Спасибо!'], thanksText: ['We’ve received your answers. We’ll use them with your test result to prepare your feedback.', 'Yanıtlarınızı aldık. Geri bildiriminizi hazırlarken sınav sonucunuzla birlikte kullanacağız.', 'Мы получили ваши ответы. Вместе с результатом теста они помогут нам подготовить отзыв.']
+};
+// id, kind, question [en, tr, ru], options [value in English, tr, ru]
+const Q = [
+  ['test', 'one', ['Which placement test did you take?', 'Hangi seviye tespit sınavına girdiniz?', 'Какой тест вы проходили?'], [['Junior (Grades 5–7)', 'Junior (5–7. sınıflar)', 'Junior (5–7 классы)'], ['School Placement Test (Grades 8–11)', 'School Placement Test (8–11. sınıflar)', 'School Placement Test (8–11 классы)'], ['General English', 'General English', 'General English']]],
+  ['felt', 'one', ['How did the test feel?', 'Sınav size nasıl geldi?', 'Каким вам показался тест?'], [['Too easy', 'Çok kolay', 'Слишком лёгким'], ['About right', 'Tam uygun', 'В самый раз'], ['Too difficult', 'Çok zor', 'Слишком сложным']]],
+  ['agree', 'one', ['Does your level match how you see your English?', 'Çıkan seviye, İngilizcenizi gördüğünüz düzeyle uyuşuyor mu?', 'Совпадает ли ваш уровень с вашей собственной оценкой?'], [['Yes', 'Evet', 'Да'], ['I expected a higher level', 'Daha yüksek bekliyordum', 'Я ожидал(а) более высокий'], ['I expected a lower level', 'Daha düşük bekliyordum', 'Я ожидал(а) более низкий'], ['I’m not sure', 'Emin değilim', 'Не знаю']]],
+  ['why', 'many', ['Why are you learning English?', 'Neden İngilizce öğreniyorsunuz?', 'Зачем вы учите английский?'], [['School', 'Okul', 'Школа'], ['University', 'Üniversite', 'Университет'], ['Work', 'İş', 'Работа'], ['An exam', 'Bir sınav', 'Экзамен'], ['Travel', 'Seyahat', 'Путешествия'], ['Living abroad', 'Yurt dışında yaşamak', 'Жизнь за границей'], ['Enjoyment', 'Keyif için', 'Для удовольствия']]],
+  ['confidence', 'rate', ['How confident do you feel in each area?', 'Her alanda kendinize ne kadar güveniyorsunuz?', 'Насколько уверенно вы чувствуете себя в каждой области?'], [['Speaking', 'Konuşma', 'Говорение'], ['Listening', 'Dinleme', 'Аудирование'], ['Reading', 'Okuma', 'Чтение'], ['Writing', 'Yazma', 'Письмо'], ['Grammar', 'Dil bilgisi', 'Грамматика'], ['Vocabulary', 'Kelime bilgisi', 'Словарный запас']]],
+  ['hard', 'many', ['What do you find most difficult?', 'En çok neyde zorlanıyorsunuz?', 'Что для вас самое трудное?'], [['Speaking without long pauses', 'Uzun duraklamadan konuşmak', 'Говорить без долгих пауз'], ['Understanding fast speech', 'Hızlı konuşmayı anlamak', 'Понимать быструю речь'], ['Finding the right word', 'Doğru kelimeyi bulmak', 'Подбирать нужное слово'], ['Verb tenses', 'Fiil zamanları', 'Времена глаголов'], ['Reading long texts', 'Uzun metinleri okumak', 'Читать длинные тексты'], ['Writing clearly', 'Anlaşılır yazmak', 'Писать понятно'], ['Pronunciation', 'Telaffuz', 'Произношение'], ['Fear of making mistakes', 'Hata yapma korkusu', 'Страх ошибиться']]],
+  ['like', 'many', ['How do you like to learn?', 'Nasıl öğrenmeyi seversiniz?', 'Как вам нравится учиться?'], [['Conversation', 'Sohbet ederek', 'Через общение'], ['Clear grammar explanations', 'Açık dil bilgisi anlatımıyla', 'С понятными объяснениями грамматики'], ['Regular homework', 'Düzenli ödevle', 'С регулярными заданиями'], ['Games and videos', 'Oyun ve videolarla', 'С играми и видео'], ['Reading', 'Okuyarak', 'Через чтение'], ['Test practice', 'Test çözerek', 'Через практику тестов']]],
+  ['time', 'one', ['How much time can you study each week, outside lessons?', 'Dersler dışında haftada ne kadar çalışabilirsiniz?', 'Сколько времени в неделю вы можете заниматься вне уроков?'], [['Less than 1 hour', '1 saatten az', 'Меньше 1 часа'], ['1–2 hours', '1–2 saat', '1–2 часа'], ['3–4 hours', '3–4 saat', '3–4 часа'], ['5 hours or more', '5 saat veya daha fazla', '5 часов и больше']]],
+  ['goal', 'text', ['What would you like to be able to do in English three months from now?', 'Üç ay sonra İngilizcede neyi yapabilmek istersiniz?', 'Что вы хотели бы уметь на английском через три месяца?']],
+  ['more', 'text', ['Is there anything else we should know?', 'Bilmemiz gereken başka bir şey var mı?', 'Есть ли что-то ещё, о чём нам стоит знать?']]
+];
+const REQUIRED = ['test', 'felt', 'why', 'confidence', 'time'];
+const $ = id => document.getElementById(id), form = $('form');
+let L = 0;
+const t = k => `<span data-t="${k}"></span>`, tq = (i, j) => `<span data-q="${i}${j == null ? '' : ',' + j}"></span>`;
+form.innerHTML = `<div class="q two"><div><label class="lab" for="name">${t('name')}</label><input class="txt" id="name" autocomplete="name" maxlength="120"><p class="err" id="e-name" role="alert"></p></div><div><label class="lab" for="contact">${t('contact')}</label><input class="txt" id="contact" maxlength="200"><p class="err" id="e-contact" role="alert"></p></div></div>` +
+  Q.map(([id, kind, , opts], i) => kind === 'text'
+    ? `<div class="q"><label class="lab" for="${id}">${tq(i)}</label><p class="hint">${t('optional')}</p><textarea class="txt" id="${id}" maxlength="1000"></textarea></div>`
+    : `<fieldset class="q" id="q-${id}"><legend>${tq(i)}</legend>${kind === 'many' ? `<p class="hint">${t('many')}</p>` : kind === 'rate' ? `<p class="hint">${t('rate')}</p>` : ''}` +
+      (kind === 'rate' ? opts.map((o, j) => `<div class="rate" role="radiogroup" aria-labelledby="r-${j}"><span id="r-${j}">${tq(i, j)}</span><div class="opts">${[1, 2, 3, 4, 5].map(n => `<label><input type="radio" id="${id}-${j}-${n}" name="${id}-${j}" value="${n}"><span>${n}</span></label>`).join('')}</div></div>`).join('')
+        : `<div class="opts">${opts.map((o, j) => `<label><input type="${kind === 'many' ? 'checkbox' : 'radio'}" id="${id}-${j}" name="${id}" value="${j}">${tq(i, j)}</label>`).join('')}</div>`) +
+      `<p class="err" id="e-${id}" role="alert"></p></fieldset>`).join('') +
+  `<p class="small">${t('privacy')} <a href="eof-privacy-policy.html" data-t="policy"></a></p><button class="send" id="send"><span data-t="send"></span></button><p class="err" id="e-send" role="alert"></p>`;
+function setLang(n) {
+  L = n; document.documentElement.lang = ['en', 'tr', 'ru'][n];
+  document.querySelectorAll('[data-t]').forEach(e => { e.textContent = T[e.dataset.t][n]; });
+  document.querySelectorAll('[data-q]').forEach(e => { const [i, j] = e.dataset.q.split(','); e.textContent = (j == null ? Q[i][2] : Q[i][3][j])[n]; });
+  document.querySelectorAll('.langs button').forEach((b, i) => b.setAttribute('aria-pressed', i === n));
+  document.querySelectorAll('.err').forEach(e => { e.textContent = ''; });
+}
+document.querySelectorAll('.langs button').forEach((b, i) => b.addEventListener('click', () => { setLang(i); try { localStorage.setItem('eof_lang', b.dataset.l); } catch (e) {} }));
+let saved = null; try { saved = localStorage.getItem('eof_lang'); } catch (e) {}
+setLang(Math.max(0, ['en', 'tr', 'ru'].indexOf(saved || (navigator.language || 'en').slice(0, 2))));
+const okContact = v => /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(v) || (/^\+?[\d\s().-]{7,22}$/.test(v) && v.replace(/\D/g, '').length >= 7);
+// Answers are always kept in English, whatever language the student reads.
+function collect() {
+  const a = { name: $('name').value.trim(), contact: $('contact').value.trim(), language: ['English', 'Turkish', 'Russian'][L], answers: [] };
+  Q.forEach(([id, kind, q, opts]) => {
+    let v;
+    if (kind === 'text') v = $(id).value.trim();
+    else if (kind === 'rate') v = opts.map((o, j) => { const c = form.querySelector(`[name="${id}-${j}"]:checked`); return c ? `${o[0]} ${c.value}/5` : ''; }).filter(Boolean).join(', ');
+    else v = [...form.querySelectorAll(`[name="${id}"]:checked`)].map(c => opts[c.value][0]).join(', ');
+    a.answers.push({ id, question: q[0], answer: v });
+  });
+  return a;
+}
+form.addEventListener('submit', async e => {
+  e.preventDefault();
+  const a = collect(), bad = [], mark = (id, m) => { $('e-' + id).textContent = m; if (m) bad.push(id); };
+  mark('name', a.name ? '' : T.need[L]); mark('contact', okContact(a.contact) ? '' : T.badContact[L]);
+  REQUIRED.forEach(id => { const x = a.answers.find(y => y.id === id); mark(id, id === 'confidence' ? (x.answer.split(', ').length === 6 ? '' : T.need[L]) : x.answer ? '' : T.need[L]); });
+  if (bad.length) { const el = $('q-' + bad[0]) || $(bad[0]); el.scrollIntoView({ block: 'center' }); (el.matches('input') ? el : el.querySelector('input')).focus({ preventScroll: true }); return; }
+  const b = $('send'); b.disabled = true; b.firstChild.textContent = T.sending[L]; $('e-send').textContent = '';
+  try {
+    if (!window.EOFSendQuestionnaire) throw new Error('not connected');
+    await window.EOFSendQuestionnaire(a);
+    form.hidden = true; $('done').hidden = false; $('done').focus({ preventScroll: true }); window.scrollTo(0, 0);
+  } catch (x) { console.warn(x); $('e-send').textContent = T.failed[L]; }
+  b.disabled = false; b.firstChild.textContent = T.send[L];
+});
+}
+</script>
+</body>
+</html>
