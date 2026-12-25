@@ -51,15 +51,15 @@ FULL_LISTENING = [
 
  dict(id='lB2', level='B2', title='A radio interview about sleep', speed=1.0, b=0.0, lines=[
   ('af_heart', "My guest today is Dr Martin Hale, who has spent fifteen years researching sleep. Dr Hale, we're always told we need eight hours a night. Is that true?"),
-  ('bm_lewis', "Well, it's a useful average, but it's not a rule. Most adults need somewhere between seven and nine hours, and a small number genuinely manage well on less. "
+  ('bm_george', "Well, it's a useful average, but it's not a rule. Most adults need somewhere between seven and nine hours, and a small number genuinely manage well on less. "
                "What worries me more than the number is the regularity. People who go to bed at very different times each night often feel worse than people who sleep a bit less, but consistently."),
   ('af_heart', "So a lie-in at the weekend doesn't help us catch up?"),
-  ('bm_lewis', "It helps a little, but it also shifts your body clock, which is why so many people feel terrible on Monday mornings. It's rather like giving yourself jet lag without leaving home."),
+  ('bm_george', "It helps a little, but it also shifts your body clock, which is why so many people feel terrible on Monday mornings. It's rather like giving yourself jet lag without leaving home."),
   ('af_heart', "And what about phones in the bedroom? Is the blue light really the problem?"),
-  ('bm_lewis', "Interestingly, our research suggests the light itself is less important than people think. The bigger issue is what we're doing on the phone. "
+  ('bm_george', "Interestingly, our research suggests the light itself is less important than people think. The bigger issue is what we're doing on the phone. "
                "Answering work emails or reading the news keeps the brain alert. Listening to calm music on the same device is far less harmful."),
   ('af_heart', "Any one piece of advice for our listeners?"),
-  ('bm_lewis', "Get up at the same time every day, even at weekends. It sounds boring, but it's the single most effective change most people can make."),
+  ('bm_george', "Get up at the same time every day, even at weekends. It sounds boring, but it's the single most effective change most people can make."),
  ], questions=[
   ("What does Dr Hale say about needing eight hours of sleep?", ["It is an average, not a fixed rule", "It is the minimum for every adult", "It is only true for young people", "It has recently been proved wrong"]),
   ("Why does Dr Hale compare a weekend lie-in to jet lag?", ["It changes the body clock", "It happens when people travel", "It makes people sleep too long", "It is common among older people"]),
@@ -89,15 +89,15 @@ FULL_LISTENING = [
 DEMO_LISTENING = [
  dict(id='dlB1', level='B1', title='Planning a weekend trip', speed=0.95, pause=0.2, b=0.0, lines=[
   ('bf_lily', "So, are we still going camping this weekend?"),
-  ('am_adam', "I'd like to, but have you seen the weather forecast? It's going to rain all day on Saturday."),
+  ('am_puck', "I'd like to, but have you seen the weather forecast? It's going to rain all day on Saturday."),
   ('bf_lily', "Oh no. What about Sunday?"),
-  ('am_adam', "Sunday looks much better. Sunny in the morning, a bit cloudy later."),
+  ('am_puck', "Sunday looks much better. Sunny in the morning, a bit cloudy later."),
   ('bf_lily', "OK, so why don't we forget camping and just go for a day walk on Sunday? We could take the train to the lake."),
-  ('am_adam', "Good idea. The train's cheaper than petrol anyway. There's one at eight fifteen."),
+  ('am_puck', "Good idea. The train's cheaper than petrol anyway. There's one at eight fifteen."),
   ('bf_lily', "Eight fifteen on a Sunday? That's a bit early for me. Is there a later one?"),
-  ('am_adam', "The next one's at nine forty-five."),
+  ('am_puck', "The next one's at nine forty-five."),
   ('bf_lily', "Perfect. I'll bring sandwiches if you bring something to drink."),
-  ('am_adam', "Deal. I'll meet you at the station at half past nine."),
+  ('am_puck', "Deal. I'll meet you at the station at half past nine."),
  ], questions=[
   ("Why do they change their plans?", ["The weather will be bad on Saturday", "The campsite is closed this weekend", "The train tickets are too expensive", "The woman has to work on Saturday"]),
   ("How will they travel to the lake?", ["By train", "By car", "By bus", "On foot"]),
