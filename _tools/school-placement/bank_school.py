@@ -168,15 +168,15 @@ TEENS_LISTENING = [
   ("What will happen if a student doesn't return the form by Wednesday?", ["They won't be able to go on the trip", "They will have to pay for the entrance", "Their parents will get a phone call", "They will have to wear their uniform"]),
  ]),
  dict(id='tlB2', level='B2', title="A podcast interview: the teenage app designer", speed=1.0, pause=0.14, lines=[
-  ('am_michael', "Today on Young Minds I'm talking to Ella Morgan, who's seventeen and has just won a national award for an app she designed. Ella, congratulations. What does the app actually do?"),
+  ('bm_george', "Today on Young Minds I'm talking to Ella Morgan, who's seventeen and has just won a national award for an app she designed. Ella, congratulations. What does the app actually do?"),
   ('af_heart', "Thanks! It's called StudyBuddy, and basically it helps students plan their revision. You put in your exam dates and the topics you find difficult, and it builds a timetable for you. "
                "But the main thing is that it changes the plan if you fall behind, so you don't just give up after a bad week."),
-  ('am_michael', "Where did the idea come from?"),
+  ('bm_george', "Where did the idea come from?"),
   ('af_heart', "Honestly, from my own mistakes. Before my exams last year, I made a beautiful revision timetable, with different colours and everything, and then I completely ignored it. "
                "I realised the problem wasn't making a plan. It was sticking to it when things went wrong."),
-  ('am_michael', "And you taught yourself to code?"),
+  ('bm_george', "And you taught yourself to code?"),
   ('af_heart', "Mostly, yes. I did a free online course, and my computer science teacher helped me whenever I got stuck. That was really important, actually. I nearly gave up twice."),
-  ('am_michael', "So what's next for you?"),
+  ('bm_george', "So what's next for you?"),
   ('af_heart', "I'm going to study computer science at university. But first, I want to make the app work better for students with dyslexia, because a few users have told me the screens are hard to read. "
                "I think that's more important than adding new features."),
  ], qs=[
@@ -268,7 +268,7 @@ TEENS_DEMO_LISTENING = [
   ("What will they do after climbing?", ["Have pizza", "Have a picnic", "Go to Jack's house", "Go to the cinema"]),
  ]),
  dict(id='dtlC1', level='C1', title="A talk about failure", speed=1.0, pause=0.14, lines=[
-  ('am_michael', "We tend to tell young people that failure is a valuable teacher, and in a sense it is. But I'd like to complicate that idea a little. "
+  ('bm_george', "We tend to tell young people that failure is a valuable teacher, and in a sense it is. But I'd like to complicate that idea a little. "
                 "Failure on its own teaches very little. Plenty of people fail at the same thing again and again without learning anything, because they never stop to ask why it happened. "
                 "What makes failure useful is reflection: the willingness to look honestly at what went wrong, without either blaming everyone else or concluding that you're simply no good. "
                 "That second reaction is particularly common among high-achieving students, for whom a single poor grade can feel like a judgement on their whole identity. "

@@ -2,7 +2,8 @@
 // Choices stay in this browser; "Copy my feedback" puts them on the clipboard.
 const V = "eof-audio/samples/";
 const GROUPS = [   // only recordings that still need an answer, then the approved voices. Rejected: Lewis, Michael, Adam (never use)
-  ["Re-recorded listening tests", "Same words as before, with approved voices only.", [["v3-lA2", "At the train station", "General English, A2: Daniel and Emma"], ["v3-tlB2", "The teenage app designer", "School Placement Test, B2: George and Zoe"], ["v3-dtlC1", "A talk about failure", "School demo, C1: George"], ["v3-dlB1", "Planning a weekend trip", "General English demo, B1: Daniel and Lily"]]],
+  ["Planning a weekend trip: choose one", "General English demo, B1. Same words, spoken in a more natural way. Approve the version you prefer.", [["v4-dlB1-a", "Version A", "George and Emma"], ["v4-dlB1-b", "Version B", "Daniel and Helen"]]],
+  ["New C2 recording", "For the new General English test, which is not live yet.", [["v4-lC2", "A radio essay: judging a prize", "General English, C2: George"]]],
   ["Approved voices", "You can still change your mind.", [["female-emma", "Emma", "Woman, British"], ["female-alice", "Alice", "Woman, British"], ["female-lily", "Lily", "Woman, British"], ["female-heart", "Helen", "Woman, American"], ["male-george", "George", "Man, British"], ["male-puck", "Daniel", "Man, American"], ["girl-1", "Maya", "Girl, American"], ["girl-2", "Sophie", "Girl, British"], ["boy-3", "Leo", "Boy, American"], ["boy-4", "Max", "Boy, British"], ["teen-girl-1", "Zoe", "Teenage girl, American"], ["teen-girl-2", "Chloe", "Teenage girl, British"], ["teen-girl-3", "Ruby", "Teenage girl, American"], ["teen-boy-1", "Ethan", "Teenage boy, American"], ["teen-boy-2", "Oliver", "Teenage boy, British"], ["teen-boy-3", "Ryan", "Teenage boy, American"], ["children-dialogue-2", "Maya and Leo", "Children talking"], ["teen-dialogue", "Zoe and Ethan", "Teenagers talking"]]]
 ];
 const KEY = "eofVoiceFeedback";
