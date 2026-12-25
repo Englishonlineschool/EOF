@@ -60,6 +60,7 @@ function stop() { ScriptApp.getProjectTriggers().forEach(function (t) { ScriptAp
 function sendDigests() {
   const lock = LockService.getScriptLock(); if (!lock.tryLock(5000)) return;
   try {
+    try { feedbackMail_(); } catch (e) { console.warn('feedback mail: ' + e); }   // questionnaire answers and placement feedback
     const props = PropertiesService.getScriptProperties();
     const until = new Date(Date.now() - DELAY_MIN * 60000);
     const since = new Date(props.getProperty('cutoff') || (until.getTime() - 15 * 60000));
@@ -75,6 +76,38 @@ function sendDigests() {
     props.setProperty('cutoff', until.toISOString());
     if (sent) console.log('Sent ' + sent + ' notification email(s).');
   } finally { lock.releaseLock(); }
+}
+
+// ---------- Placement questionnaire and feedback (25 Dec 2026), run with the digests every 10 minutes ----------
+// 1) questionnaires with mailed == false → EOF (Mr. Mashel's own students → mashelauma@gmail.com, everyone else → the school).
+// 2) feedbacks with mail == 'queued' (only the admin can queue them) → the student, with the PDF attached; the stored PDF is then removed.
+function find_(collection, field, value) {
+  const res = fetch_(BASE + ':runQuery', { structuredQuery: { from: [{ collectionId: collection }], where: { fieldFilter: { field: { fieldPath: field }, op: 'EQUAL', value: value } }, limit: 15 } });
+  return (res || []).filter(function (r) { return r.document; }).map(function (r) { return doc_(r.document); });
+}
+function feedbackMail_() {
+  const byId = {}; let students = null;
+  find_('questionnaires', 'mailed', { booleanValue: false }).forEach(function (q) {
+    if (q.studentId && !students) { students = listStudents_(); students.forEach(function (s) { byId[s.id] = s; }); }
+    if (MailApp.getRemainingDailyQuota() < 40) return;   // keep the day's emails for lessons and messages — this one waits (it is already in the admin panel)
+    const s = byId[q.studentId], to = s && isMashel_(s.teacher) ? MASHEL_EMAIL : SCHOOL_EMAIL, rows = [['Contact', q.contact], ['Student number', q.studentNumber], ['Test', q.test], ['Grade', q.grade], ['Estimated level', q.level && q.level + (q.pct != null ? ' (' + q.pct + '/100)' : '')], ['Form language', q.language]]
+      .concat((q.answers || []).map(function (a) { return [a.question, a.answer]; })).filter(function (r) { return r[1]; });
+    patch_('questionnaires/' + q.id, { mailed: true });   // first, so a mail problem can never send it twice
+    const inner = '<p style="margin:0 0 12px"><b>' + esc_(q.name) + '</b> answered the questionnaire after the placement test.</p>' + rows.map(function (r) { return '<div style="border-top:1px solid #E6EBF5;padding:9px 0"><div style="font-size:12px;color:#6B7385">' + esc_(r[0]) + '</div>' + esc_(r[1]) + '</div>'; }).join('');
+    send_(to, 'New questionnaire: ' + clip_(q.name, 80) + (q.level ? ' — ' + q.level : ''), q.name + ' answered the questionnaire.\n\n' + rows.map(function (r) { return r[0] + ': ' + r[1]; }).join('\n'),
+      shell_(to === MASHEL_EMAIL ? 'Mr. Mashel' : 'EOF team', inner, SITE + '/eof-admin.html', 'Open the admin panel', 'Admin → Feedback: see the answers and write the feedback.'));
+  });
+  find_('feedbacks', 'mail', { stringValue: 'queued' }).forEach(function (f) {
+    if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(String(f.email || '')) || !f.pdf) { patch_('feedbacks/' + f.id, { mail: 'failed' }); return; }
+    patch_('feedbacks/' + f.id, { mail: 'sent' });
+    try {
+      const pdf = Utilities.newBlob(Utilities.base64Decode(f.pdf), 'application/pdf', String(f.fileName || 'EOF-Feedback.pdf').replace(/[^\w.\- ]/g, '_'));
+      const inner = '<p style="margin:0 0 10px">Your placement test feedback is ready' + (f.level ? '. Your estimated level is <b>' + esc_(f.level) + '</b>' : '') + '.</p><p style="margin:0">The attached PDF shows your strengths, what to work on and your next steps.</p>';
+      send_(f.email, 'Your placement test feedback — English Online Forum', 'Your placement test feedback is ready. Please see the attached PDF.',
+        shell_(String(f.name || 'there').split(' ')[0], inner, f.studentId ? SITE + '/eof-account.html#messages' : SITE, f.studentId ? 'Open my account' : 'Visit our website', 'Questions? Write to ' + SCHOOL_EMAIL + ' or WhatsApp +996 995-648-111.'), [pdf]);
+      patch_('feedbacks/' + f.id, { pdf: '' });
+    } catch (e) { console.warn('feedback to ' + f.id + ' failed: ' + e); patch_('feedbacks/' + f.id, { mail: 'failed' }); }
+  });
 }
 
 // Works out who gets what for everything that happened between `since` and `until`.
@@ -116,7 +149,7 @@ function collect_(since, until) {
   students.filter(function (s) { return s.authUid && s.portalBlocked !== true && s.status !== 'left'; }).forEach(function (s) {
     query_('students/' + s.id, 'feed', 'at', since).forEach(function (f) {
       if (!inTime(f.at)) return;
-      if (f.byRole !== 'student' && f.readByStudent === false && wantsEmail_(s)) {
+      if (f.byRole !== 'student' && f.readByStudent === false && !f.feedback && wantsEmail_(s)) {   // placement feedback has its own email with the PDF
         add(s.email, 'student', s.name, { kind: f.type, who: f.byName || teacherTitle(s.teacher), title: f.title, text: f.body, points: f.points, link: SITE + '/eof-account.html#messages' });
       }
       if (f.type === 'reply' && f.readByTeacher === false) {

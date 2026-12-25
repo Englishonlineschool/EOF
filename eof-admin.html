@@ -42,6 +42,7 @@
       <button class="tab" data-tab="messages" role="tab" id="messagesTabBtn">Messages<span class="dot hidden" id="msgDot" style="display:inline-block;min-width:18px;height:18px;border-radius:999px;background:var(--red);color:#fff;font-size:11px;line-height:18px;text-align:center;padding:0 5px;margin-left:6px"></span></button>
       <button class="tab hidden" data-tab="teachers" role="tab" id="teachersTabBtn">Teachers<span class="dot tab-dot hidden" id="teachDot"></span></button>
       <button class="tab hidden" data-tab="tests" role="tab" id="testsTabBtn">Placement tests</button>
+      <button class="tab hidden" data-tab="feedback" role="tab" id="feedbackTabBtn">Feedback</button>
       <button class="tab hidden" data-tab="voices" role="tab" id="voicesTabBtn">Voice samples</button>
       <button class="tab hidden" data-tab="myprofile" role="tab" id="myProfileTabBtn">My profile<span class="dot tab-dot hidden" id="profDot" title="Your profile isn't complete yet">!</span></button>
     </div>
@@ -183,6 +184,9 @@
       </div>
       <p class="hint" style="margin-top:10px">Every placement test finished on the website, newest first — whether or not the student was logged in — plus tests saved to students' accounts before 28 Oct 2026. <b>Open PDF</b> shows the same result PDF the student received in a new tab, where you can download it if you want (older tests are rebuilt from the saved scores).</p>
     </section>
+
+    <!-- Questionnaire answers and placement feedback (admin only) -->
+    <section id="tab-feedback" class="hidden"></section>
 
     <!-- Sample voices for the listening tests (admin only) -->
     <section id="tab-voices" class="hidden"></section>
@@ -503,12 +507,12 @@ import { downloadStudentCard, warmUp, downloadTeacherProfile, teacherDisplayName
 import { downloadAgreement, defaultRef } from "./eof-agreement.js?v=1";
 import { CITIES } from "./eof-cities.js?v=1";
 import { PROGRAMMES, programmeOf, suggestedProgramme, unitsOf, passportLevelOf, PASSPORT_LEVELS, PASSPORT_LEVEL_LABELS, BADGES, BADGE, STAMPS, POINTS, PRESETS,
-  resultPoints, unitTestBand, rankOf, pointsEvents, completion, loadFeed, postFeed, markRead, feedItemHtml, threads, isDenied, feedCol, mountBell, syncPublicTeacher, itemDate } from "./eof-awards.js?v=6";
+  resultPoints, unitTestBand, rankOf, pointsEvents, completion, loadFeed, postFeed, markRead, feedItemHtml, threads, isDenied, feedCol, mountBell, syncPublicTeacher, itemDate } from "./eof-awards.js?v=7";
 import { mountChat, staffInbox, inboxBellItems } from "./eof-chat.js?v=7";
 import { canDo, finalParts, PROGRESS_CHECK_PARTS, UNIT_TEST_PARTS } from "./eof-curriculum.js?v=1";
 import { avatarFor, avatarUrl, avatarJpeg, openAvatarPicker } from "./eof-avatars.js?v=1";
 import { downloadCertificate, newCertNo, certTitle, certCourse, LEVEL_NAMES } from "./eof-cert-pdf.js?v=1";
-import { mountStaffHomework, toMark } from "./eof-homework.js?v=6";
+import { mountStaffHomework, toMark } from "./eof-homework.js?v=7";
 import { STATUS, statusLabel, statusBadge, attRowsOf, attCounts, attDate, isMakeupId, newMakeupId, toZone, TEACHER_CITIES, teacherTz, teacherCity, shortDay, packageUsage, packagePill, packagePass, totalLessons } from "./eof-lessons.js?v=11";
 const $ = id => document.getElementById(id);
 
@@ -536,6 +540,7 @@ if (!ADMIN) {
   $("teachersTabBtn").classList.remove("hidden");
   $("testsTabBtn").classList.remove("hidden");
   $("voicesTabBtn").classList.remove("hidden");
+  $("feedbackTabBtn").classList.remove("hidden");
 }
 $("adminEmail").textContent = me.email;
 try { localStorage.setItem("eofPortal", "staff"); } catch (e) { }   // lets the website header show the bell
@@ -559,6 +564,8 @@ document.querySelectorAll(".tab").forEach(t => t.addEventListener("click", () =>
   $("tab-tests").classList.toggle("hidden", t.dataset.tab !== "tests");
   $("tab-messages").classList.toggle("hidden", t.dataset.tab !== "messages");
   $("tab-voices").classList.toggle("hidden", t.dataset.tab !== "voices");
+  $("tab-feedback").classList.toggle("hidden", t.dataset.tab !== "feedback");
+  if (t.dataset.tab === "feedback") import("./eof-feedback-admin.js?v=1").then(m => m.renderFeedback($("tab-feedback"))).catch(() => { });
   import("./eof-voices.js?v=5").then(m => t.dataset.tab === "voices" ? m.renderVoices($("tab-voices")) : m.stopVoices($("tab-voices"))).catch(() => { });
   if (t.dataset.tab === "messages") loadInbox();
   if (t.dataset.tab === "tests") loadTests();
@@ -1986,7 +1993,7 @@ function renderTests() {
       <td class="hide-sm">${esc(label)}${demo ? ` <span class="login-badge none">demo</span>` : ""}</td>
       <td style="white-space:nowrap">${level ? `<span class="level-pill">${esc(level)}</span>` : ""} ${pct != null ? esc(pct) + "/100" : ""}</td>
       <td class="hide-sm">${st ? `<button type="button" class="linkbtn" data-test-open="${st.uid}">${esc(st.name)}</button>${t.studentId ? "" : ` <span class="hint" style="display:inline;margin:0">(same name)</span>`}` : `<span class="hint" style="display:inline;margin:0">Not logged in</span>`}</td>
-      <td style="white-space:nowrap"><button type="button" class="btn btn-ghost btn-sm" data-test-pdf>Open PDF</button>${!t.studentId && t.r ? `<div style="margin-top:6px"><button type="button" class="linkbtn" data-test-link style="font-size:12.5px">Add to a student's account</button></div>` : ""}</td></tr>`;
+      <td style="white-space:nowrap"><button type="button" class="btn btn-ghost btn-sm" data-test-pdf>Open PDF</button> <a class="btn btn-ghost btn-sm" target="_blank" rel="noopener" href="eof-feedback-template.html?${t.saved ? "sid=" + encodeURIComponent(t.studentId) + "&res=" + encodeURIComponent(t.saved.id) : "test=" + encodeURIComponent(t.id)}">Feedback</a>${!t.studentId && t.r ? `<div style="margin-top:6px"><button type="button" class="linkbtn" data-test-link style="font-size:12.5px">Add to a student's account</button></div>` : ""}</td></tr>`;
   }).join("") : `<tr><td colspan="7" class="empty">${testRows.length ? "No tests match." : "No placement tests saved yet. New tests appear here as soon as someone finishes one on the website."}</td></tr>`;
 }
 $("testSearch").addEventListener("input", renderTests);

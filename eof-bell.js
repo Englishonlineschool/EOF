@@ -2,7 +2,7 @@
 // has logged in to the portal on this device (localStorage "eofPortal"), after the page has
 // finished loading, so the homepage stays fast for everyone else.
 import { auth, db, currentUser, isAdmin, getDoc, getDocs, doc, collection, query, where, limit } from "./eof-portal.js?v=8";
-import { mountBell, markRead, feedCol } from "./eof-awards.js?v=6";
+import { mountBell, markRead, feedCol } from "./eof-awards.js?v=7";
 import { staffInbox, studentInbox, inboxBellItems } from "./eof-chat.js?v=7";
 
 const el = document.getElementById("siteBell");

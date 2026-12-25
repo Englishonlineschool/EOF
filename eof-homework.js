@@ -7,7 +7,7 @@
 //   mark: {score, outOf, comment, byName, at} | null, readByStudent, readByTeacher }
 import { db, esc, isoDate, prettyDate, collection, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, serverTimestamp, query, where } from "./eof-portal.js?v=8";
 import { uploadFile, fileBlob, isDenied, reactButton } from "./eof-chat.js?v=7";
-import { postReply } from "./eof-awards.js?v=6";
+import { postReply } from "./eof-awards.js?v=7";
 
 export const hwCol = sid => collection(db, "students", sid, "homework");
 

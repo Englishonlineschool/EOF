@@ -187,6 +187,7 @@ export function feedItemHtml(it, opts = {}) {
       ${it.body ? `<p class="fd-body">${esc(it.body)}</p>` : ""}
       <div class="fd-meta">${esc(typeLabelOf(it))} · ${who} · ${esc(when(it))}${opts.staff && opts.showStudent && it.studentName ? ` · <b>${esc(it.studentName)}</b>` : ""}</div>
       ${it.cert ? `<button type="button" class="btn btn-primary btn-sm fd-cert" data-cert-dl="${esc(it.id)}">🎓 Download certificate (PDF)</button>` : ""}
+      ${it.feedback ? `<button type="button" class="btn btn-primary btn-sm fd-cert" data-feedback-pdf="${esc(it.id)}">Open my feedback PDF</button>` : ""}
       ${replies ? `<div class="fd-replies">${replies}</div>` : ""}
       ${opts.canReply && it.type !== "reply" ? `<button type="button" class="linkbtn fd-reply-btn" data-reply="${esc(it.id)}">Reply</button>` : ""}
       ${opts.staffReply && it.type === "reply" ? `<button type="button" class="linkbtn fd-reply-btn" data-answer="${esc(it.id)}">Answer</button>` : ""}

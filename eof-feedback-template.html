@@ -26,7 +26,7 @@ input[type=text],input[type=number],input[type=date],select,textarea{width:100%;
 .chips{display:flex;flex-wrap:wrap;gap:8px}.chips label{position:relative}.chips input{position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0;cursor:pointer}.chips span{display:block;border:1.5px solid var(--line);border-radius:999px;padding:8px 14px;font-size:14px;min-height:40px}.chips input:checked+span{background:var(--navy);border-color:var(--navy);color:#fff}
 .add{display:flex;gap:8px;margin-top:12px}.add input{margin:0}.add button{flex:none}
 .view{position:sticky;top:16px}.view .bar{display:flex;align-items:center;justify-content:space-between;margin:0 0 10px;color:#5a6278;font-size:14px}#pages{max-height:calc(100vh - 90px);overflow:auto;border-radius:10px}#pages canvas{display:block;width:100%;height:auto;background:#fff;margin:0 0 12px;box-shadow:0 4px 18px rgba(22,38,77,.14)}
-.stack{display:grid;gap:10px}
+.stack{display:grid;gap:10px}[hidden]{display:none!important}
 @media(max-width:900px){.wrap{grid-template-columns:minmax(0,1fr)}.view{position:static}#pages{max-height:none}}@media(max-width:420px){.sk{grid-template-columns:1fr 1fr}.sk b{grid-column:1/-1}}
 .sk b{font-weight:500}
 </style>
@@ -115,9 +115,10 @@ async function render() {
   } catch (e) { console.warn(e); if (me === turn) $('status').textContent = 'The PDF could not be shown. Please reload the page.'; }
 }
 $('open').addEventListener('click', () => EOFPdfView.open(EOFFeedbackPdf.build(data()).then(p => ({ blob: p.output('blob'), fileName: EOFFeedbackPdf.fileName(s) }))).catch(() => {}));
-window.EOFFeedback = { get: () => ({ s, extra }), set(x) { s = { ...empty(), ...x.s }; extra = x.extra || extra; paint(); }, suggest };
+window.EOFFeedback = { get: () => ({ s, extra }), data, set(x) { s = { ...empty(), ...x.s }; extra = x.extra || extra; paint(); }, suggest };
 paint();
 }
 </script>
+<script type="module" src="eof-feedback-live.js?v=1"></script>
 </body>
 </html>
