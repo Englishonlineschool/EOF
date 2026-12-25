@@ -41,6 +41,7 @@
       <button class="tab" data-tab="messages" role="tab" id="messagesTabBtn">Messages<span class="dot hidden" id="msgDot" style="display:inline-block;min-width:18px;height:18px;border-radius:999px;background:var(--red);color:#fff;font-size:11px;line-height:18px;text-align:center;padding:0 5px;margin-left:6px"></span></button>
       <button class="tab hidden" data-tab="teachers" role="tab" id="teachersTabBtn">Teachers<span class="dot tab-dot hidden" id="teachDot"></span></button>
       <button class="tab hidden" data-tab="tests" role="tab" id="testsTabBtn">Placement tests</button>
+      <button class="tab hidden" data-tab="voices" role="tab" id="voicesTabBtn">Voice samples</button>
       <button class="tab hidden" data-tab="myprofile" role="tab" id="myProfileTabBtn">My profile<span class="dot tab-dot hidden" id="profDot" title="Your profile isn't complete yet">!</span></button>
     </div>
 
@@ -181,6 +182,9 @@
       </div>
       <p class="hint" style="margin-top:10px">Every placement test finished on the website, newest first — whether or not the student was logged in — plus tests saved to students' accounts before 28 Oct 2026. <b>Download PDF</b> gives you the same result PDF the student received (older tests are rebuilt from the saved scores).</p>
     </section>
+
+    <!-- Sample voices for the listening tests (admin only) -->
+    <section id="tab-voices" class="hidden"></section>
 
     <!-- Teachers (admin only) -->
     <section id="tab-teachers" class="hidden">
@@ -530,6 +534,7 @@ if (!ADMIN) {
 } else {
   $("teachersTabBtn").classList.remove("hidden");
   $("testsTabBtn").classList.remove("hidden");
+  $("voicesTabBtn").classList.remove("hidden");
 }
 $("adminEmail").textContent = me.email;
 try { localStorage.setItem("eofPortal", "staff"); } catch (e) { }   // lets the website header show the bell
@@ -552,6 +557,8 @@ document.querySelectorAll(".tab").forEach(t => t.addEventListener("click", () =>
   $("tab-teachers").classList.toggle("hidden", t.dataset.tab !== "teachers");
   $("tab-tests").classList.toggle("hidden", t.dataset.tab !== "tests");
   $("tab-messages").classList.toggle("hidden", t.dataset.tab !== "messages");
+  $("tab-voices").classList.toggle("hidden", t.dataset.tab !== "voices");
+  import("./eof-voices.js?v=1").then(m => t.dataset.tab === "voices" ? m.renderVoices($("tab-voices")) : m.stopVoices($("tab-voices"))).catch(() => { });
   if (t.dataset.tab === "messages") loadInbox();
   if (t.dataset.tab === "tests") loadTests();
   if (t.dataset.tab === "attendance") renderAttendance();
