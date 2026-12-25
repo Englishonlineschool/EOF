@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Result PDF | English Online Forum</title>
+<link rel="icon" href="favicon-32.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#e9ecf4;color:#232b3d;font:16px/1.5 Poppins,Arial,sans-serif}
+header{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:14px;padding:10px 18px;background:#16264d;color:#fff}
+header img{width:40px;height:40px;background:#fff;border-radius:50%;padding:2px;flex:none}
+#name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500;font-size:14.5px}
+button{font:600 14.5px Poppins,Arial,sans-serif;color:#fff;background:#e0392c;border:0;border-radius:999px;padding:11px 22px;min-height:44px;cursor:pointer;flex:none}
+button:hover{background:#c22f23}button:focus-visible{outline:3px solid #fff;outline-offset:2px}button[hidden]{display:none}
+main{max-width:920px;margin:0 auto;padding:18px 12px 40px}
+canvas{display:block;width:100%;height:auto;margin:0 0 16px;background:#fff;box-shadow:0 6px 24px rgba(22,38,77,.14)}
+#msg{text-align:center;padding:60px 16px;font-weight:500}
+</style>
+</head>
+<body>
+<header><img src="logo-192.png" alt="English Online Forum"><span id="name"></span><button type="button" id="dl" hidden></button></header>
+<main><p id="msg" role="status"></p><div id="pages"></div></main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script>
+(function(){
+  var T = {
+    en:{ dl:'Download', wait:'Opening the PDF…', bad:'The PDF could not be opened. Please close this tab and try again.', raw:'The preview could not be shown here. You can still download the PDF.' },
+    tr:{ dl:'İndir', wait:'PDF açılıyor…', bad:'PDF açılamadı. Lütfen bu sekmeyi kapatıp tekrar deneyin.', raw:'Önizleme burada gösterilemedi. PDF’i yine de indirebilirsiniz.' },
+    ru:{ dl:'Скачать', wait:'Открываем PDF…', bad:'Не удалось открыть PDF. Закройте эту вкладку и попробуйте ещё раз.', raw:'Не удалось показать PDF здесь. Вы всё равно можете его скачать.' }
+  };
+  var lang = 'en'; try { lang = localStorage.getItem('eof_lang') || (navigator.language || 'en').slice(0, 2); } catch (e) {}
+  if (!T[lang]) lang = 'en'; var L = T[lang]; document.documentElement.lang = lang;
+  var $ = function(id){ return document.getElementById(id); }, done = false;
+  $('dl').textContent = L.dl; $('msg').textContent = L.wait;
+  function show(blob, name){
+    done = true; name = name || 'EOF-Result.pdf';
+    document.title = name; $('name').textContent = name; $('dl').hidden = false;
+    var url = URL.createObjectURL(blob);
+    $('dl').onclick = function(){ var a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); };
+    if (!window.pdfjsLib) { $('msg').textContent = L.raw; return; }
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    blob.arrayBuffer().then(function(b){ return pdfjsLib.getDocument({ data:b }).promise; }).then(async function(doc){
+      for (var i = 1; i <= doc.numPages; i++) {
+        var page = await doc.getPage(i), base = page.getViewport({ scale:1 });
+        var width = Math.min(920, $('pages').clientWidth), v = page.getViewport({ scale: width / base.width * Math.min(3, Math.max(2, window.devicePixelRatio || 1)) });
+        var c = document.createElement('canvas'); c.width = v.width; c.height = v.height; c.setAttribute('role', 'img'); c.setAttribute('aria-label', name + ', ' + i + '/' + doc.numPages);
+        await page.render({ canvasContext:c.getContext('2d'), viewport:v }).promise;
+        $('pages').appendChild(c); $('msg').textContent = ''; $('msg').hidden = true;
+      }
+    }).catch(function(err){ console.warn(err); $('msg').hidden = false; $('msg').textContent = L.raw; });
+  }
+  window.addEventListener('message', function(e){
+    if (e.origin !== location.origin || e.source !== window.opener || !e.data || done) return;
+    if (e.data.error) $('msg').textContent = L.bad;
+    else if (e.data.pdf instanceof Blob) show(e.data.pdf, e.data.name);
+  });
+  if (window.opener) window.opener.postMessage('eof-pdf-ready', location.origin); else $('msg').textContent = L.bad;
+})();
+</script>
+</body>
+</html>

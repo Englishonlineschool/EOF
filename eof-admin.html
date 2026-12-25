@@ -17,6 +17,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="eof-portal.css?v=36">
+<script src="eof-pdf-view.js?v=1"></script>
 </head>
 <body>
 <header class="portal-top">
@@ -180,7 +181,7 @@
           <tbody id="testBody"><tr><td colspan="7" class="empty">Loading&hellip;</td></tr></tbody>
         </table>
       </div>
-      <p class="hint" style="margin-top:10px">Every placement test finished on the website, newest first — whether or not the student was logged in — plus tests saved to students' accounts before 28 Oct 2026. <b>Download PDF</b> gives you the same result PDF the student received (older tests are rebuilt from the saved scores).</p>
+      <p class="hint" style="margin-top:10px">Every placement test finished on the website, newest first — whether or not the student was logged in — plus tests saved to students' accounts before 28 Oct 2026. <b>Open PDF</b> shows the same result PDF the student received in a new tab, where you can download it if you want (older tests are rebuilt from the saved scores).</p>
     </section>
 
     <!-- Sample voices for the listening tests (admin only) -->
@@ -1217,7 +1218,7 @@ function resultCard(r) {
     ${skills.length ? `<div class="rc-skills">${skills.map(([k, l]) => `<div class="rc-skill"><span>${esc(l)}</span><div class="bar"><i style="width:${Math.min(100, pctOf(r, r.skills[k]) || 0)}%"></i></div><b>${esc(fmtScore(r, r.skills[k]))}</b></div>`).join("")}</div>` : ""}
     ${parts.length ? `<div class="rc-skills">${parts.map(([k, l, m]) => `<div class="rc-skill"><span>${esc(l)}</span><div class="bar"><i style="width:${Math.min(100, Math.round(r.parts[k] / m * 100))}%"></i></div><b>${esc(r.parts[k])}/${m}</b></div>`).join("")}</div>` : ""}
     ${r.comment ? `<p class="rc-comment">“${esc(r.comment)}”</p>` : ""}
-    <div class="rc-actions">${r.source === "online-test" ? `<button class="linkbtn" type="button" data-pdf-result style="color:var(--accent-light)">Download PDF</button> &middot; ` : ""}<button class="linkbtn" type="button" data-del-result>Delete result</button></div>
+    <div class="rc-actions">${r.source === "online-test" ? `<button class="linkbtn" type="button" data-pdf-result style="color:var(--accent-light)">Open PDF</button> &middot; ` : ""}<button class="linkbtn" type="button" data-del-result>Delete result</button></div>
   </div>`;
 }
 
@@ -1299,7 +1300,7 @@ $("resultForm").addEventListener("submit", async e => {
 
 $("resultList").addEventListener("click", async e => {
   const pb = e.target.closest("[data-pdf-result]");
-  if (pb) { const res = resultRows.find(r => r.id === pb.closest("[data-rid]").dataset.rid); if (res) downloadPlacementPdf(res, editing?.name, pb); return; }
+  if (pb) { const res = resultRows.find(r => r.id === pb.closest("[data-rid]").dataset.rid); if (res) openPlacementPdf(res, editing?.name, pb); return; }
   const b = e.target.closest("[data-del-result]"); if (!b) return;
   if (!b.dataset.armed) { b.dataset.armed = "1"; b.textContent = "Click again to delete"; return; }
   const s = editing, rid = b.closest("[data-rid]").dataset.rid;
@@ -1933,20 +1934,18 @@ let pdfTool = null;
 function loadPdfTool() {
   return pdfTool ||= new Promise((resolve, reject) => {
     if (window.EOFResultPDF) { resolve(window.EOFResultPDF); return; }
-    const sc = document.createElement("script"); sc.src = "eof-result-pdf.js?v=6";
+    const sc = document.createElement("script"); sc.src = "eof-result-pdf.js?v=7";
     sc.onload = () => window.EOFResultPDF ? resolve(window.EOFResultPDF) : reject(new Error("missing"));
     sc.onerror = () => { pdfTool = null; reject(new Error("load failed")); };
     document.head.appendChild(sc);
   });
 }
 // `saved` is either a full saved result object (r) or a student's result doc
-async function downloadPlacementPdf(saved, studentName, btn) {
+async function openPlacementPdf(saved, studentName, btn) {
   const label = btn ? btn.textContent : ""; if (btn) { btn.disabled = true; btn.textContent = "Preparing PDF…"; }
   try {
-    const P = await loadPdfTool();
-    const r = saved.pct != null && saved.level && saved.testLabel ? saved : P.fromSaved(saved, studentName);
-    const file = await P.downloadSaved(r);
-    toast(r.rebuilt ? `${file} downloaded (rebuilt from the saved scores)` : `${file} downloaded`);
+    // The new tab must open straight from the click; the PDF follows when it is ready.
+    await window.EOFPdfView.open(loadPdfTool().then(P => P.savedPdf(saved.pct != null && saved.level && saved.testLabel ? saved : P.fromSaved(saved, studentName))));
   } catch (ex) { console.warn(ex); toast("Couldn't create the PDF. Please check the connection and try again.", "bad"); }
   if (btn) { btn.disabled = false; btn.textContent = label; }
 }
@@ -1987,7 +1986,7 @@ function renderTests() {
       <td class="hide-sm">${esc(label)}${demo ? ` <span class="login-badge none">demo</span>` : ""}</td>
       <td style="white-space:nowrap">${level ? `<span class="level-pill">${esc(level)}</span>` : ""} ${pct != null ? esc(pct) + "/100" : ""}</td>
       <td class="hide-sm">${st ? `<button type="button" class="linkbtn" data-test-open="${st.uid}">${esc(st.name)}</button>${t.studentId ? "" : ` <span class="hint" style="display:inline;margin:0">(same name)</span>`}` : `<span class="hint" style="display:inline;margin:0">Not logged in</span>`}</td>
-      <td style="white-space:nowrap"><button type="button" class="btn btn-ghost btn-sm" data-test-pdf>Download PDF</button>${!t.studentId && t.r ? `<div style="margin-top:6px"><button type="button" class="linkbtn" data-test-link style="font-size:12.5px">Add to a student's account</button></div>` : ""}</td></tr>`;
+      <td style="white-space:nowrap"><button type="button" class="btn btn-ghost btn-sm" data-test-pdf>Open PDF</button>${!t.studentId && t.r ? `<div style="margin-top:6px"><button type="button" class="linkbtn" data-test-link style="font-size:12.5px">Add to a student's account</button></div>` : ""}</td></tr>`;
   }).join("") : `<tr><td colspan="7" class="empty">${testRows.length ? "No tests match." : "No placement tests saved yet. New tests appear here as soon as someone finishes one on the website."}</td></tr>`;
 }
 $("testSearch").addEventListener("input", renderTests);
@@ -2025,7 +2024,7 @@ $("testBody").addEventListener("click", e => {
   const o = e.target.closest("[data-test-open]"); if (o) { openModal(students.find(s => s.uid === o.dataset.testOpen)); setMTab("results"); return; }
   const b = e.target.closest("[data-test-pdf]"); if (!b) return;
   const t = testRows.find(x => x.id === b.closest("[data-test]").dataset.test); if (!t) return;
-  downloadPlacementPdf(t.r || t.saved, testName(t), b);
+  openPlacementPdf(t.r || t.saved, testName(t), b);
 });
 
 // ---------- Lesson agreement (admin) ----------

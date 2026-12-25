@@ -451,7 +451,10 @@
       : '<i class="fa-solid fa-circle-info"></i> We\u2019ll download your PDF and open our WhatsApp chat so you can attach it.');
     var sendBtn = document.getElementById('eofPdfSend'), dlBtn = document.getElementById('eofPdfDownload');
     sendBtn.onclick = send;
-    dlBtn.onclick = function(e){ e.preventDefault(); download(); };
+    dlBtn.onclick = function(e){   // opens the PDF in a new tab; the student chooses there whether to download it
+      e.preventDefault();
+      window.EOFPdfView.open(state.ready.then(function(){ if(!state.blob) throw new Error('no PDF'); return { blob:state.blob, fileName:state.fileName }; })).catch(function(){});
+    };
     sendBtn.href = 'https://wa.me/' + BRAND.whatsapp + '?text=' + encodeURIComponent(waText(r, false));
   }
 
@@ -548,18 +551,16 @@
       img.src = src;
     });
   }
-  function downloadSaved(r, logoSrc){
+  // Builds the PDF and returns { blob, fileName }; the page opens it in a new tab (eof-pdf-view.js).
+  function savedPdf(r, logoSrc){
     return Promise.all([libNow(), fontsReady, logoFrom(logoSrc || 'favicon-192.png')]).then(function(v){
       var out = build(r, v[2], v[1]), blob = out.doc.output('blob');
-      var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = out.fileName;
-      document.body.appendChild(a); a.click(); a.remove();
-      setTimeout(function(){ URL.revokeObjectURL(a.href); }, 4000);
-      return out.fileName;
+      return { blob:blob, fileName:out.fileName };
     });
   }
 
   window.EOFResultPDF = {
-    build: build, fontsReady: fontsReady, libReady: libReady, fromSaved: fromSaved, downloadSaved: downloadSaved,
+    build: build, fontsReady: fontsReady, libReady: libReady, fromSaved: fromSaved, savedPdf: savedPdf,
     // Called by the exam page as soon as results are calculated.
     onResult: function(r){
       var issued = new Date();
