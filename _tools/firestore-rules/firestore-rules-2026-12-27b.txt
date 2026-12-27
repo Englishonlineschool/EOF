@@ -104,7 +104,7 @@ service cloud.firestore {
     // 27 Dec 2026 — Blog comments and posts. Only a student with an open account, an active teacher or the admin can write, under her own name.
     function blogText(c) {
       return c.keys().hasOnly(['aid', 'name', 'role', 'uid', 'sid', 'text', 'at']) && c.aid is string && c.aid.matches('^[a-z0-9-]{3,60}$') &&
-        c.at == request.time && c.text is string && c.text.size() > 0 && c.text.size() <= 1000 && c.name is string && c.name.size() <= 60;
+        c.at == request.time && c.text is string && c.text.size() > 0 && c.text.size() <= (c.aid == 'community' ? 3000 : 1000) && c.name is string && c.name.size() <= 60;
     }
     function blogMember(c) {
       return signedIn() && c.uid == request.auth.uid &&
@@ -118,12 +118,32 @@ service cloud.firestore {
     match /blogComments/{cid} {
       allow read: if true;
       allow delete: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
-      allow create: if blogText(request.resource.data) && (isAdmin() || (request.resource.data.aid != 'community' && blogMember(request.resource.data)));
+      allow create: if blogText(request.resource.data) && (isAdmin() || (request.resource.data.aid != 'community' && !request.resource.data.aid.matches('^word-.*') && blogMember(request.resource.data)));
     }
     // Posts waiting for the admin's approval: only the writer and the admin can see them.
     match /blogPending/{pid} {
       allow read, delete: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
-      allow create: if blogText(request.resource.data) && request.resource.data.aid == 'community' && blogMember(request.resource.data);
+      allow create: if blogText(request.resource.data) && (request.resource.data.aid == 'community' || request.resource.data.aid.matches('^word-[a-z0-9]+$')) && blogMember(request.resource.data);
+    }
+    // A logged-in reader reports a comment; only the admin sees the reports.
+    match /blogReports/{rid} {
+      allow read, delete: if isAdmin();
+      allow create, update: if request.resource.data.keys().hasOnly(['cid', 'aid', 'name', 'role', 'uid', 'sid', 'at']) && request.resource.data.at == request.time &&
+        request.resource.data.cid is string && request.resource.data.aid is string && request.resource.data.aid.size() <= 60 && rid == request.resource.data.cid + '_' + request.auth.uid &&
+        blogMember(request.resource.data) && exists(/databases/$(database)/documents/blogComments/$(request.resource.data.cid));
+    }
+    // Word of the Week and articles made from shared posts: everyone reads, only the admin writes.
+    match /blogWord/{w} { allow read: if true; allow write: if isAdmin(); }
+    match /blogArticles/{id} { allow read: if true; allow write: if isAdmin(); }
+    // Blog emails: anyone can ask; the mail script sends a secret link, and only that link can turn the emails on or off. Only the admin can see addresses.
+    match /blogSubRequests/{id} {
+      allow read, delete: if isAdmin();
+      allow create: if request.resource.data.keys().hasOnly(['email', 'at']) && request.resource.data.at == request.time && request.resource.data.email is string &&
+        request.resource.data.email.size() <= 120 && request.resource.data.email.matches("^[a-z0-9._%+'-]+@[a-z0-9.-]+[.][a-z]{2,}$");
+    }
+    match /blogSubs/{key} {
+      allow read, delete: if isAdmin();
+      allow update: if key.size() >= 40 && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['state']) && request.resource.data.state in ['on', 'off'];
     }
 
     // 25 Dec 2026 — Student questionnaire after a placement test. Anyone can ADD one set of answers (logged in or not);

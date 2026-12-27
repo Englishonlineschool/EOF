@@ -61,6 +61,8 @@ function sendDigests() {
   const lock = LockService.getScriptLock(); if (!lock.tryLock(5000)) return;
   try {
     try { feedbackMail_(); } catch (e) { console.warn('feedback mail: ' + e); }   // questionnaire answers and placement feedback
+    try { blogAlert_(); } catch (e) { console.warn('blog alert: ' + e); }      // new posts, comments and reports on the blog → the school
+    try { blogConfirm_(); } catch (e) { console.warn('blog confirm: ' + e); }  // people who asked for the blog emails → a link to confirm
     const props = PropertiesService.getScriptProperties();
     const until = new Date(Date.now() - DELAY_MIN * 60000);
     const since = new Date(props.getProperty('cutoff') || (until.getTime() - 15 * 60000));
@@ -907,6 +909,7 @@ function hourlyJobs() {
     try { packageAlerts_(); } catch (e) { console.warn('package alerts: ' + e); }
     try { monthlyReports_(new Date()); } catch (e) { console.warn('monthly reports: ' + e); }
     try { profileReminders_(new Date()); } catch (e) { console.warn('profile reminders: ' + e); }
+    try { blogNews_(); } catch (e) { console.warn('blog news: ' + e); }
   } finally { lock.releaseLock(); }
 }
 
@@ -1086,4 +1089,76 @@ function backupNow() {
     MailApp.sendEmail(SCHOOL_EMAIL, 'EOF portal backup FAILED', 'The weekly backup of the student portal did not work:\n\n' + e + '\n\nIt will try again next Saturday. To try now: open the Apps Script project "EOF portal notifications" and run backupNow.', { name: 'English Online Forum' });
     throw e;
   }
+}
+
+// ---------- Blog (27 Dec 2026) ----------
+// blogAlert_ (every 10 minutes): one email to the school about posts waiting for approval, reported comments and new comments.
+// blogConfirm_ (every 10 minutes): blogSubRequests → blogSubs/{secret key} (state "new") and an email with a link to confirm.
+// blogNews_ (every hour): new articles on the blog page or in blogArticles → everyone in blogSubs with state "on". Never the articles that were there on the first run.
+// Lessons come first: the blog leaves BLOG_KEEP of the day's 100 emails untouched and continues the next day.
+const BLOG_KEEP = 45, BLOG_CONFIRM_A_DAY = 20;
+function del_(path) { UrlFetchApp.fetch(BASE + '/' + path, { method: 'delete', muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken(), 'x-goog-user-project': PROJECT } }); }
+function blogAlert_() {
+  const props = PropertiesService.getScriptProperties(), last = props.getProperty('blogSince'), now = new Date();
+  if (!last) { props.setProperty('blogSince', now.toISOString()); return; }
+  const since = new Date(last), page = function (aid) { return aid === 'community' || /^word-/.test(aid) ? 'eof-blog.html' : /^s-/.test(aid) ? 'eof-blog-article.html?id=' + aid.slice(2) : 'eof-blog-' + aid + '.html'; };
+  const wait = query_(null, 'blogPending', 'at', since), rep = query_(null, 'blogReports', 'at', since);
+  const com = query_(null, 'blogComments', 'at', since).filter(function (c) { return c.role !== 'admin' && c.aid !== 'community' && !/^word-/.test(c.aid); });
+  const newest = wait.concat(rep, com).map(function (x) { return x.at; }).sort().pop();
+  if (!newest) return;
+  if (MailApp.getRemainingDailyQuota() < 5) return;
+  const rows = [], text = [], add = function (t, x, sub) { rows.push('<div style="border-top:1px solid #E6EBF5;padding:10px 0"><div style="font-size:12px;color:#6B7385">' + esc_(t) + '</div>' + esc_(clip_(x, 600)).replace(/\n/g, '<br>') + (sub ? '<div style="font-size:13px;margin-top:4px">' + sub + '</div>' : '') + '</div>'); text.push(t + ': ' + clip_(x, 600)); };
+  wait.forEach(function (c) { add((/^word-/.test(c.aid) ? 'Word of the Week sentence' : 'Post') + ' waiting for your approval, by ' + c.name, c.text); });
+  rep.forEach(function (r) { let c = null; try { c = doc_(fetch_(BASE + '/blogComments/' + r.cid)); } catch (e) { } if (c) add('Comment by ' + c.name + ', reported by ' + r.name, c.text); });
+  com.forEach(function (c) { add('New comment by ' + c.name, c.text, '<a href="' + SITE + '/' + page(c.aid) + '">See the article</a>'); });
+  if (rows.length) {
+    const n = function (k, one, many) { return k ? [k + ' ' + (k === 1 ? one : many)] : []; };
+    const subject = 'Blog: ' + n(wait.length, 'post to approve', 'posts to approve').concat(n(rep.length, 'reported comment', 'reported comments'), n(com.length, 'new comment', 'new comments')).join(', ');
+    send_(SCHOOL_EMAIL, subject, text.join('\n') + '\n\n' + SITE + '/eof-blog.html?desk=1', shell_('EOF team', '<p style="margin:0 0 12px">Here is what is new on the blog.</p>' + rows.join(''), SITE + '/eof-blog.html?desk=1', 'Open the blog desk', 'Log in as the admin to approve, reject or delete.'));
+  }
+  props.setProperty('blogSince', newest);
+}
+function blogConfirm_() {
+  const req = list_('blogSubRequests'); if (!req.length) return;
+  const props = PropertiesService.getScriptProperties(), day = todayUtc_(), c = JSON.parse(props.getProperty('blogConfirms') || '{}'); let n = c.day === day ? c.n : 0;
+  const seen = {};
+  req.forEach(function (r) {
+    const to = String(r.email || '').trim().toLowerCase();
+    if (!/^[a-z0-9._%+'-]+@[a-z0-9.-]+\.[a-z]{2,}$/.test(to) || seen[to]) { del_('blogSubRequests/' + r.id); return; }
+    const had = find_('blogSubs', 'email', { stringValue: to });
+    if (had.some(function (x) { return x.state === 'on' || (x.state === 'new' && Date.now() - new Date(x.at) < 864e5); })) { del_('blogSubRequests/' + r.id); return; }   // already subscribed, or asked today
+    if (n >= BLOG_CONFIRM_A_DAY || MailApp.getRemainingDailyQuota() <= BLOG_KEEP) return;   // waits for tomorrow
+    seen[to] = 1; had.forEach(function (x) { del_('blogSubs/' + x.id); });
+    const key = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '');
+    patch_('blogSubs/' + key, { email: to, state: 'new', at: new Date(), last: '' }); del_('blogSubRequests/' + r.id); n++;
+    props.setProperty('blogConfirms', JSON.stringify({ day: day, n: n }));
+    const link = SITE + '/eof-subscribe.html?k=' + key;
+    try { send_(to, 'Please confirm: blog emails from English Online Forum', 'Someone, hopefully you, asked us to send new blog articles to this address. To confirm, open ' + link + '\n\nIf it was not you, ignore this email and we will not write again.',
+      shell_('there', '<p style="margin:0 0 10px">You asked us to email you when there is a new article on our blog. Press the button to confirm.</p><p style="margin:0">If it was not you, just ignore this email and we will not write again.</p>', link, 'Confirm my subscription', '')); }
+    catch (e) { console.warn('blog confirm email: ' + e); }
+  });
+}
+function blogNews_() {
+  const props = PropertiesService.getScriptProperties(), known = JSON.parse(props.getProperty('blogKnown') || 'null'), queue = JSON.parse(props.getProperty('blogQueue') || '[]');
+  const r = UrlFetchApp.fetch(SITE + '/eof-blog.html?t=' + Date.now(), { muteHttpExceptions: true }), html = r.getResponseCode() === 200 ? r.getContentText() : '', now = [];
+  const un = function (t) { return String(t).replace(/<[^>]+>/g, '').replace(/&middot;/g, '·').replace(/&quot;/g, '"').replace(/&#39;|&rsquo;/g, '’').replace(/&amp;/g, '&').trim(); };
+  (html.match(/<a href="eof-blog-[\s\S]*?<\/a>/g) || []).forEach(function (a) { const id = (a.match(/eof-blog-([a-z0-9-]+)\.html/) || [])[1], t = a.match(/<h3>([\s\S]*?)<\/h3>/), p = a.match(/<p>([\s\S]*?)<\/p>/); if (id && t && /class="blog-card/.test(a)) now.push({ id: id, title: un(t[1]), text: p ? un(p[1]) : '', url: 'eof-blog-' + id + '.html' }); });
+  if (!now.length) return;   // the page could not be read: try again in an hour
+  list_('blogArticles').forEach(function (a) { now.push({ id: 's-' + a.id, title: a.title, text: 'Written by ' + String(a.name).replace(/\.$/, '') + '. ' + clip_(String(a.text).replace(/\s+/g, ' '), 180), url: 'eof-blog-article.html?id=' + a.id }); });
+  if (!known) { props.setProperty('blogKnown', JSON.stringify(now.map(function (a) { return a.id; }))); return; }
+  now.forEach(function (a) { if (known.indexOf(a.id) < 0) { known.push(a.id); queue.push(a.id); } });
+  props.setProperty('blogKnown', JSON.stringify(known)); props.setProperty('blogQueue', JSON.stringify(queue));
+  const subs = list_('blogSubs');
+  subs.forEach(function (s) { if (s.state === 'off' || (s.state === 'new' && Date.now() - new Date(s.at) > 7 * 864e5)) del_('blogSubs/' + s.id); });   // unsubscribed, or never confirmed
+  if (!queue.length) return;
+  const a = now.filter(function (x) { return x.id === queue[0]; })[0]; let left = 0;
+  if (a) subs.filter(function (s) { return s.state === 'on' && s.last !== a.id; }).forEach(function (s) {
+    if (MailApp.getRemainingDailyQuota() <= BLOG_KEEP) { left++; return; }
+    patch_('blogSubs/' + s.id, { last: a.id });   // first, so nobody can get the same article twice
+    const off = SITE + '/eof-subscribe.html?a=off&k=' + s.id;
+    try { send_(s.email, 'New on our blog: ' + a.title, a.title + '\n\n' + a.text + '\n\n' + SITE + '/' + a.url + '\n\nUnsubscribe: ' + off,
+      shell_('there', '<p style="margin:0 0 6px;font-size:13px;color:#6B7385">There is a new article on our blog</p><p style="margin:0 0 8px;font-size:19px;font-weight:bold;color:#16264D">' + esc_(a.title) + '</p><p style="margin:0">' + esc_(a.text) + '</p>', SITE + '/' + a.url, 'Read the article', 'You get this email because you subscribed to our blog. <a href="' + off + '" style="color:#6B7385">Unsubscribe</a>')); }
+    catch (e) { console.warn('blog news to ' + s.id.slice(0, 6) + ': ' + e); }
+  });
+  if (!left) { queue.shift(); props.setProperty('blogQueue', JSON.stringify(queue)); }
 }
