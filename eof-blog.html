@@ -573,6 +573,11 @@
   .c-blue{background:var(--accent-light); color:#fff;} .c-red{background:#D23327; color:#fff;} .c-pale{background:#D6E0F6; color:var(--accent-dark);} .c-navy{background:var(--accent); color:#fff;} .c-pale2{background:#F8DAD6; color:var(--accent-dark);}
   .c-xmas{background:#EFE8EE url('assets/img/eof-christmas-scene.webp') right 12%/auto 190px no-repeat;}
   .c-xmas b{display:none;} .bl-top .c-xmas{align-items:flex-start; text-align:left; padding-left:34px; color:#B92C21; font-size:44px; line-height:1.08;} .bl-top .c-xmas b{display:block;}
+  .bl-write{margin-top:44px; background:linear-gradient(120deg,#182C6B,#2A4699 55%,#3458C4); color:#fff; border-radius:20px; padding:30px 30px 26px;}
+  .bl-write h2{font:600 28px/1.2 Fraunces,serif; color:#fff; margin:0 0 10px;} .bl-write p,.bl-write li{font-size:16px; line-height:1.65; color:#E9EEFB;} .bl-write p{margin:0;}
+  .bl-write ul{margin:16px 0 0; padding-left:20px;} .bl-write li{margin-bottom:8px;} .bl-write strong{color:#fff;}
+  .bl-write .bw-b{display:flex; gap:12px; flex-wrap:wrap; margin-top:20px;} .bw-b a{border-radius:999px; padding:12px 26px; font-weight:600; font-size:15px; text-decoration:none; color:#fff; border:2px solid transparent;} .bw-b .bw-main{background:#D23327;} .bw-b .bw-alt{border-color:#B9C8F0;} .bw-b a:focus-visible{outline:3px solid #fff; outline-offset:2px;}
+  .bl-write .bw-n{margin-top:12px; font-size:14.5px; overflow-wrap:anywhere;} #eofTalk{scroll-margin-top:230px;} @media (max-width:640px){#eofTalk{scroll-margin-top:160px;} .bl-write{padding:26px 22px 22px;}}
   .bl-cover.c-pic{height:auto; aspect-ratio:16/9; background-size:cover; background-position:center; border:1px solid #D5DCEA; box-sizing:border-box;}
   .bl-row .blog-card-meta{display:flex; flex-wrap:wrap; gap:2px 12px; opacity:1; font-size:13.5px; color:#525B70; margin-bottom:6px;}
   .bl-cat{color:#B92C21; font-weight:600;}
@@ -753,6 +758,14 @@
     <p>Cathy doesn’t want a job. She wants to build something of her own. A short story for young entrepreneurs.</p>
   </div>
 </a>
+<a href="eof-blog-my-dear-izmir.html?v=2" target="_top" class="blog-card bl-row" data-cat="Thoughts" data-at="2020-01-29" data-old>
+  <div class="bl-cover c-pic" style="background-image:url(assets/img/blog-my-dear-izmir-s.webp)" aria-hidden="true"></div>
+  <div class="bl-body">
+    <div class="blog-card-meta"><span class="bl-cat">Thoughts</span> <span>29 January 2020 &middot; 3 min read</span></div>
+    <h3>My Dear Izmir</h3>
+    <p>A love letter to the city that welcomed me for six years.</p>
+  </div>
+</a>
 <a href="eof-blog-a-new-chapter.html?v=1" target="_top" class="blog-card bl-row" data-cat="Announcement" data-at="2020-01-08" data-old>
   <div class="bl-cover c-pic" style="background-image:url(assets/img/blog-a-new-chapter-s.webp)" aria-hidden="true"></div>
   <div class="bl-body">
@@ -844,6 +857,17 @@
       </div>
       <p class="bl-none" id="blNone" role="status" hidden></p>
       <nav class="bl-pages" id="blPages" aria-label="Blog pages" hidden></nav>
+      <section class="bl-write" id="writeForUs" aria-labelledby="bwT">
+        <h2 id="bwT">Write for our blog</h2>
+        <p>Do you have a story, an article or an idea to share? We'd love to read it. Students, teachers and readers from anywhere in the world are welcome, and your English doesn't have to be perfect.</p>
+        <ul>
+          <li><strong>What to send:</strong> a true story, a short story, a learning tip or an article. 200 to 800 words is a good length.</li>
+          <li><strong>How to send it:</strong> email it to us with your name. If you have an EOF account, you can also use "Share something" on this page.</li>
+          <li><strong>What happens next:</strong> we read every piece before it goes online, and we may correct small mistakes. If you are under 18, please ask a parent before you send it.</li>
+        </ul>
+        <p class="bw-b"><a class="bw-main" href="mailto:englishonlineforum@gmail.com?subject=A%20story%20for%20the%20EOF%20blog">Email your story</a> <a class="bw-alt" href="#eofTalk">Share it here</a></p>
+        <p class="bw-n">Our email: englishonlineforum@gmail.com</p>
+      </section>
       <section id="eofSub"></section>
     </div>
     <aside class="bl-side"><section id="blDesk" hidden></section><section id="eofWord" hidden></section><section id="eofTalk" data-aid="community"></section></aside>
@@ -988,6 +1012,6 @@
 </script>
 </html>
 <script defer src="eof-reads.js?v=4"></script>
-<script defer src="eof-blog-list.js?v=3"></script>
+<script defer src="eof-blog-list.js?v=4"></script>
 <script defer src="eof-comments.js?v=6"></script>
 <script defer src="eof-subscribe.js?v=2"></script>

@@ -36,5 +36,6 @@
     }).catch(function () { });
   var W = [['a piece of cake', 'something very easy'], ['serendipity', 'finding something good by chance'], ['break the ice', 'start a friendly conversation'], ['to chill out', 'to relax'], ['once in a blue moon', 'very rarely'], ['cosy', 'warm and comfortable'], ['hit the books', 'study hard'], ['a chatterbox', 'someone who talks a lot']], b = $('blBub'), at = 0;
   if (b && !matchMedia('(prefers-reduced-motion:reduce)').matches) setInterval(function () { if (document.hidden) return; b.classList.add('out'); setTimeout(function () { at = (at + 1) % W.length; b.children[0].textContent = W[at][0]; b.children[1].textContent = W[at][1]; b.classList.remove('out'); }, 380); }, 5000);
-  var m = document.querySelector('.mascot-float'), mast = document.querySelector('.bl-mast'); if (m && mast && 'IntersectionObserver' in window) new IntersectionObserver(function (e) { m.style.visibility = e[0].isIntersecting ? 'hidden' : ''; }).observe(mast);   // one penguin at a time
+  // The floating penguin steps aside while the title band (it has its own penguin) or a box he would cover is on screen.
+  var m = document.querySelector('.mascot-float'), seen = new Set(); if (m && 'IntersectionObserver' in window) { var io = new IntersectionObserver(function (l) { l.forEach(function (e) { e.isIntersecting ? seen.add(e.target) : seen.delete(e.target); }); m.style.visibility = seen.size ? 'hidden' : ''; }); ['.bl-mast', '#writeForUs', '#eofSub'].forEach(function (q) { var x = document.querySelector(q); if (x) io.observe(x); }); }
 })();
