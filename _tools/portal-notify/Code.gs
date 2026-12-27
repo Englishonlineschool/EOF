@@ -1094,6 +1094,7 @@ function backupNow() {
 // ---------- Blog (27 Dec 2026) ----------
 // blogAlert_ (every 10 minutes): one email to the school about posts waiting for approval, reported comments and new comments.
 // blogConfirm_ (every 10 minutes): blogSubRequests → blogSubs/{secret key} (state "new") and an email with a link to confirm.
+// Rows marked data-old (older posts moved from WordPress) are never emailed.
 // blogNews_ (every hour): new articles on the blog page or in blogArticles → everyone in blogSubs with state "on". Never the articles that were there on the first run.
 // Lessons come first: the blog leaves BLOG_KEEP of the day's 100 emails untouched and continues the next day.
 const BLOG_KEEP = 45, BLOG_CONFIRM_A_DAY = 20;
@@ -1142,11 +1143,11 @@ function blogNews_() {
   const props = PropertiesService.getScriptProperties(), known = JSON.parse(props.getProperty('blogKnown') || 'null'), queue = JSON.parse(props.getProperty('blogQueue') || '[]');
   const r = UrlFetchApp.fetch(SITE + '/eof-blog.html?t=' + Date.now(), { muteHttpExceptions: true }), html = r.getResponseCode() === 200 ? r.getContentText() : '', now = [];
   const un = function (t) { return String(t).replace(/<[^>]+>/g, '').replace(/&middot;/g, '·').replace(/&quot;/g, '"').replace(/&#39;|&rsquo;/g, '’').replace(/&amp;/g, '&').trim(); };
-  (html.match(/<a href="eof-blog-[\s\S]*?<\/a>/g) || []).forEach(function (a) { const id = (a.match(/eof-blog-([a-z0-9-]+)\.html/) || [])[1], t = a.match(/<h3>([\s\S]*?)<\/h3>/), p = a.match(/<p>([\s\S]*?)<\/p>/); if (id && t && /class="blog-card/.test(a)) now.push({ id: id, title: un(t[1]), text: p ? un(p[1]) : '', url: 'eof-blog-' + id + '.html' }); });
+  (html.match(/<a href="eof-blog-[\s\S]*?<\/a>/g) || []).forEach(function (a) { const id = (a.match(/eof-blog-([a-z0-9-]+)\.html/) || [])[1], t = a.match(/<h3>([\s\S]*?)<\/h3>/), p = a.match(/<p>([\s\S]*?)<\/p>/); if (id && t && /class="blog-card/.test(a)) now.push({ id: id, title: un(t[1]), text: p ? un(p[1]) : '', url: 'eof-blog-' + id + '.html', old: /\sdata-old/.test(a) }); });
   if (!now.length) return;   // the page could not be read: try again in an hour
   list_('blogArticles').forEach(function (a) { now.push({ id: 's-' + a.id, title: a.title, text: 'Written by ' + String(a.name).replace(/\.$/, '') + '. ' + clip_(String(a.text).replace(/\s+/g, ' '), 180), url: 'eof-blog-article.html?id=' + a.id }); });
   if (!known) { props.setProperty('blogKnown', JSON.stringify(now.map(function (a) { return a.id; }))); return; }
-  now.forEach(function (a) { if (known.indexOf(a.id) < 0) { known.push(a.id); queue.push(a.id); } });
+  now.forEach(function (a) { if (known.indexOf(a.id) < 0) { known.push(a.id); if (!a.old) queue.push(a.id); } });
   props.setProperty('blogKnown', JSON.stringify(known)); props.setProperty('blogQueue', JSON.stringify(queue));
   const subs = list_('blogSubs');
   subs.forEach(function (s) { if (s.state === 'off' || (s.state === 'new' && Date.now() - new Date(s.at) > 7 * 864e5)) del_('blogSubs/' + s.id); });   // unsubscribed, or never confirmed
