@@ -451,6 +451,15 @@
 </style>
 
 
+<style>
+  /* phones and tablets: a visible menu bar and the same compact header as the homepage (27 Dec 2026) */
+  @media (max-width:900px){.site-header .navbar .container{min-height:56px;}}
+  @media (max-width:640px){
+    .site-header .header-row{padding:0;} .site-header .header-row .container{flex-direction:row; flex-wrap:nowrap; align-items:center; padding-top:12px; padding-bottom:12px;}
+    .site-header .header-contacts{display:none;} .site-header .brand-block{margin-left:0; gap:10px; min-width:0;} .site-header .brand-block img{height:48px; width:48px;}
+    .site-header .brand-block .brand-text{min-width:0;} .site-header .brand-block .brand-text .name{font-size:16px; white-space:normal; line-height:1.2;} .site-header .brand-block .brand-text .tagline{font-size:11px; white-space:normal;}
+  }
+</style>
 <div class="site-header">
 <div class="topstrip"></div>
 <div class="header-row">
@@ -538,7 +547,7 @@
       <li><a href="index.html#why-us" target="_top">Why Us</a></li>
       <li><a href="index.html#programmes" target="_top">Programmes</a></li>
       <li><a href="index.html#team" target="_top">Our Team</a></li>
-      <li><a href="eof-faq.html" target="_top">FAQ</a></li><li><a href="eof-blog.html?v=4" target="_top" class="active">Blog</a></li>
+      <li><a href="eof-faq.html" target="_top">FAQ</a></li><li><a href="eof-blog.html?v=5" target="_top" class="active">Blog</a></li>
       <li><a href="index.html#contact" target="_top">Contact</a></li>
     </ul>
     <button class="hamburger" id="hamburgerBtn" aria-label="Open menu"><i class="fa-solid fa-bars"></i></button>
@@ -562,7 +571,7 @@
     <li><a href="index.html#why-us" target="_top">Why Us</a></li>
     <li><a href="index.html#programmes" target="_top">Programmes</a></li>
     <li><a href="index.html#team" target="_top">Our Team</a></li>
-    <li><a href="eof-faq.html" target="_top">FAQ</a></li><li><a href="eof-blog.html?v=4" target="_top" class="active">Blog</a></li>
+    <li><a href="eof-faq.html" target="_top">FAQ</a></li><li><a href="eof-blog.html?v=5" target="_top" class="active">Blog</a></li>
     <li><a href="index.html#contact" target="_top">Contact</a></li>
   </ul>
 </div>
@@ -571,7 +580,7 @@
 
 
 <section class="faq-shell">
-<a href="eof-blog.html?v=4" target="_top" class="faq-back blog-back"><i class="fa-solid fa-arrow-left"></i> Back to Blog</a>
+<a href="eof-blog.html?v=5" target="_top" class="faq-back blog-back"><i class="fa-solid fa-arrow-left"></i> Back to Blog</a>
 <div class="post-shell" style="padding:0; max-width:100%;">
   <div class="post-eyebrow">Learning Science</div>
   <h1>Why Daily Practice Beats Weekend Cramming</h1>
@@ -758,6 +767,6 @@
 })();
 </script>
 </html>
-<script defer src="eof-reads.js?v=3"></script>
-<script defer src="eof-comments.js?v=4"></script>
-<script defer src="eof-subscribe.js?v=1"></script>
+<script defer src="eof-reads.js?v=4"></script>
+<script defer src="eof-comments.js?v=5"></script>
+<script defer src="eof-subscribe.js?v=2"></script>

@@ -89,7 +89,7 @@
     else { var t = await get('teachers', u.uid); if (t && t.active === true) x = { role: 'teacher', name: t.name, sid: null };
       else { var q = await M.getDocs(M.query(M.collection(M.db, 'students'), M.where('authUid', '==', u.uid), M.where('portalBlocked', '==', false), M.limit(1))).catch(function () { return { empty: true }; }); if (!q.empty) { var n = q.docs[0].data().name.trim().split(/\s+/); x = { role: 'student', name: n[0] + (n[1] ? ' ' + n[n.length - 1][0] + '.' : ''), sid: q.docs[0].id }; } } }
     if (!x) return; x.uid = u.uid; P = M; me = x;
-    if (me.role === 'admin') tools = (await import('./eof-blog-admin.js?v=1')).start({ P: M, el: el, button: button, twice: twice, person: person, words: words, when: when, talks: function () { return talks; }, showWord: showWord });
+    if (me.role === 'admin') tools = (await import('./eof-blog-admin.js?v=2')).start({ P: M, el: el, button: button, twice: twice, person: person, words: words, when: when, talks: function () { return talks; }, showWord: showWord });
     talks.forEach(function (t) { t.form(); t.draw(); if (me.role !== 'admin' && t.aid === 'community') t.mine(); });
   }).catch(function (e) { console.warn('comments', e); });
 })();
