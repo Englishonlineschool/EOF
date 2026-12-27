@@ -55,7 +55,7 @@ export function start(X) {
       }); };
   }
   const A = window.EOF_ARTICLE;
-  if (A) { const r = el('div', 'desk-row'), m = msg(), host = document.getElementById('arBody'), e = button('tk-more', 'Edit article', () => { r.hidden = true; r.style.display = 'none'; articleForm(hold, A, false, () => { r.style.display = ''; }); }), d = twice('tk-more', 'Delete article', 'Press again to delete', () => busy([e, d], m, async () => { await deleteDoc(doc(db, 'blogArticles', A.id)); location.href = 'eof-blog.html?v=9'; })), hold = el('div'); r.append(e, d); hold.append(r, m); host.after(hold); }
+  if (A) { const r = el('div', 'desk-row'), m = msg(), host = document.getElementById('arBody'), e = button('tk-more', 'Edit article', () => { r.hidden = true; r.style.display = 'none'; articleForm(hold, A, false, () => { r.style.display = ''; }); }), d = twice('tk-more', 'Delete article', 'Press again to delete', () => busy([e, d], m, async () => { await deleteDoc(doc(db, 'blogArticles', A.id)); location.href = 'eof-blog.html?v=10'; })), hold = el('div'); r.append(e, d); hold.append(r, m); host.after(hold); }
   if (desk) (async () => {
     const all = c => getDocs(collection(db, c)).then(q => q.docs.map(d => ({ ...d.data(), id: d.id })));
     try { pending = (await all('blogPending')).map(c => ({ ...c, at: when(c.at) })); } catch (e) { console.warn('pending', e); }
