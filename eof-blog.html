@@ -524,6 +524,62 @@
   .faq-back.blog-back{display:flex;}
   .blog-grid{grid-template-columns:repeat(auto-fill, minmax(min(320px,100%),1fr));}
   @media (max-width:640px){.brand-block{margin-left:0; gap:12px;} .brand-block img{width:92px; height:92px;} .brand-block .brand-text .name{font-size:20px;} .brand-block .brand-text .tagline{font-size:13px;}}   /* school name fits on phones */
+
+  /* ---------- Blog page: title band, latest post, list, sidebar (27 Dec 2026) ---------- */
+  .bl-in{max-width:1120px; margin:0 auto; padding:0 24px;}
+  .bl-mast{background:#2A4596; color:#fff; overflow:hidden;}
+  .bl-mast .bl-in{display:grid; grid-template-columns:1fr 340px; gap:40px; align-items:end;}
+  .bl-words{padding:58px 0 60px;}
+  .bl-mast h1{font-family:'Fraunces',serif; font-weight:700; font-size:clamp(40px,6vw,74px); line-height:1.03; letter-spacing:-.015em; color:#fff; margin:0 0 20px; text-wrap:balance;}
+  .bl-mast h1 span{display:inline-block; background:#D23327; border-radius:18px; padding:0 .2em .07em; transform:rotate(-3deg);}
+  .bl-mast .bl-sub{font-family:'Fraunces',serif; font-size:clamp(21px,2.4vw,27px); line-height:1.3; color:#fff; margin:0 0 16px;}
+  .bl-mast p{font-size:17px; line-height:1.65; color:#DCE4F5; margin:0 0 12px; max-width:60ch;}
+  .bl-mast p a{color:#fff; font-weight:600; text-decoration:underline; text-underline-offset:3px;}
+  .bl-peng{position:relative; align-self:end; padding-top:120px;}
+  .bl-peng:before{content:""; position:absolute; left:50%; bottom:-120px; width:400px; height:400px; margin-left:-200px; border-radius:50%; background:#C9D6F2;}
+  .bl-peng img{position:relative; display:block; width:262px; height:auto; margin:0 auto -8px; transform-origin:50% 100%; animation:blHi 5s ease-in-out infinite;}
+  .bl-bub{position:absolute; z-index:2; top:34px; left:0; right:0; margin:auto; width:max-content; max-width:290px; background:#fff; color:var(--text); border-radius:18px; padding:13px 20px 14px; text-align:center; transition:opacity .35s ease, transform .35s ease;}
+  .bl-bub:after{content:""; position:absolute; left:50%; bottom:-11px; margin-left:-11px; border:11px solid transparent; border-top-color:#fff; border-bottom:0;}
+  .bl-bub.out{opacity:0; transform:translateY(8px) scale(.96);}
+  .bl-bub b{display:block; font-family:'Fraunces',serif; font-size:21px; font-weight:600; color:var(--accent-dark); line-height:1.25;}
+  .bl-bub span{font-size:14.5px;}
+  @keyframes blHi{0%,72%,100%{transform:rotate(0)} 78%,90%{transform:rotate(-3deg)} 84%{transform:rotate(3deg)}}
+  .bl-page{background:var(--bg-secondary); padding:44px 0 90px;}
+  .bl-cols{display:grid; grid-template-columns:minmax(0,1fr) 330px; gap:48px; align-items:start;}
+  .bl-tools{margin-bottom:26px;}
+  .bl-tools[hidden],.bl-pages[hidden],.bl-none[hidden],.bl-row[hidden]{display:none !important;}
+  .bl-chips{display:flex; flex-wrap:wrap; gap:8px;}
+  .bl-chips button,.bl-pages button{font:500 14.5px Poppins,sans-serif; color:var(--accent); background:#fff; border:1.5px solid #C5CFE3; border-radius:999px; padding:8px 16px; cursor:pointer;}
+  .bl-chips button:hover,.bl-pages button:hover{border-color:var(--accent);}
+  .bl-chips button[aria-pressed=true],.bl-pages button[aria-current=page]{background:var(--accent); border-color:var(--accent); color:#fff;}
+  .bl-chips button:focus-visible,.bl-pages button:focus-visible,.bl-find input:focus-visible,.bl-row:focus-visible{outline:3px solid #9DB2E8; outline-offset:2px;}
+  .bl-find{display:flex; align-items:center; gap:12px; margin-top:14px; font-size:14.5px; font-weight:500; color:var(--accent);}
+  .bl-find input{flex:1; min-width:0; font:400 16px Poppins,sans-serif; color:var(--text); background:#fff; border:1.5px solid #C5CFE3; border-radius:10px; padding:10px 14px;}
+  .blog-card.bl-row{display:grid; grid-template-columns:176px minmax(0,1fr); gap:22px; align-items:center; background:none; border:0; border-top:1px solid #D5DCEA; border-radius:0; padding:22px 0; overflow:visible;}
+  .blog-card.bl-row:hover{transform:none; box-shadow:none;}
+  .bl-row:hover h3{text-decoration:underline; text-underline-offset:3px;}
+  .bl-cover{height:124px; border-radius:14px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px; font-family:'Fraunces',serif; font-size:19px; line-height:1.15; overflow:hidden; text-align:center;}
+  .bl-cover b{font-weight:600;} .bl-cover .big{font-size:48px; line-height:1;} .bl-cover s{opacity:.7; text-decoration-color:#D23327; text-decoration-thickness:3px;}
+  .bl-cover.c-blue .big{font-size:36px; white-space:nowrap;} .bl-top .bl-cover.c-blue .big{font-size:92px;} .bl-cover .ser{font-style:italic; margin-top:6px;}
+  .c-blue{background:var(--accent-light); color:#fff;} .c-red{background:#D23327; color:#fff;} .c-pale{background:#D6E0F6; color:var(--accent-dark);} .c-navy{background:var(--accent); color:#fff;} .c-pale2{background:#F8DAD6; color:var(--accent-dark);}
+  .c-xmas{background:#EFE8EE url('assets/img/eof-christmas-scene.webp') right 12%/auto 190px no-repeat;}
+  .c-xmas b{display:none;} .bl-top .c-xmas{align-items:flex-start; text-align:left; padding-left:34px; color:#B92C21; font-size:44px; line-height:1.08;} .bl-top .c-xmas b{display:block;}
+  .bl-row .blog-card-meta{display:flex; flex-wrap:wrap; gap:2px 12px; opacity:1; font-size:13.5px; color:#525B70; margin-bottom:6px;}
+  .bl-cat{color:#B92C21; font-weight:600;}
+  .blog-card.bl-row h3{font-size:21px; line-height:1.28; margin:0 0 6px;}
+  .blog-card.bl-row p{font-size:15px; opacity:1; color:#434B5F; margin:0;}
+  .blog-card.bl-row.bl-top{display:block; background:#fff; border:1px solid var(--line); border-radius:20px; padding:0; margin-bottom:14px; overflow:hidden;}
+  .bl-top .bl-cover{height:250px; border-radius:0; font-size:34px;} .bl-top .bl-cover .big{font-size:92px;} .bl-top .c-xmas{background-position:right 14%; background-size:auto 380px;}
+  .bl-top .bl-body{padding:24px 28px 28px;} .blog-card.bl-row.bl-top h3{font-size:29px;} .blog-card.bl-row.bl-top p{font-size:16.5px;}
+  .bl-top+.bl-row{border-top:0;}
+  .bl-pages{display:flex; flex-wrap:wrap; gap:8px; margin-top:26px; padding-top:26px; border-top:1px solid #D5DCEA;} .bl-pages button{min-width:44px;}
+  .bl-none{font-size:16px; padding:20px 0;}
+  .bl-side #eofTalk.board{margin:0;} .bl-side .tk-row{justify-content:flex-start;}
+  @media (max-width:960px){.bl-cols{grid-template-columns:1fr; gap:54px;} .bl-mast .bl-in{grid-template-columns:1fr 270px; gap:22px;} .bl-peng img{width:210px;} .bl-peng:before{width:290px; height:290px; margin-left:-145px; bottom:-60px;}}
+  @media (max-width:720px){.bl-mast .bl-in{grid-template-columns:1fr; gap:0;} .bl-words{padding:36px 0 0;} .bl-peng{padding-top:98px; margin-top:4px;} .bl-bub{top:16px;} .bl-peng:before{width:330px; height:330px; margin-left:-165px;} .bl-peng img{width:176px;}
+    .blog-card.bl-row{grid-template-columns:104px minmax(0,1fr); gap:15px; align-items:start; padding:18px 0;} .bl-cover{height:96px; font-size:14px; border-radius:12px;} .bl-cover .big{font-size:32px;} .bl-cover.c-blue .big{font-size:23px;} .bl-top .bl-cover .big,.bl-top .bl-cover.c-blue .big{font-size:58px;} .c-xmas{background-size:auto 150px;} .blog-card.bl-row h3{font-size:18px;} .blog-card.bl-row:not(.bl-top) p{display:none;}
+    .bl-top .bl-cover{height:180px;} .bl-top .c-xmas{background-size:auto 235px; background-position:right 60%; padding-left:18px; font-size:25px;} .bl-top .bl-body{padding:18px 20px 22px;} .blog-card.bl-row.bl-top h3{font-size:23px;} .blog-card.bl-row.bl-top p{font-size:15.5px;}}
+  @media (prefers-reduced-motion:reduce){.bl-peng img{animation:none;} .bl-bub{transition:none;}}
 </style>
 <nav class="navbar">
   <div class="container">
@@ -569,75 +625,82 @@
 
 
 
-<section class="faq-shell">
-<a href="index.html" target="_top" class="faq-back blog-back"><i class="fa-solid fa-arrow-left"></i> Back to home</a>
-<div class="blog-shell" style="padding:0;">
-  <div class="blog-hero">
-    <div class="blog-eyebrow">The English Online Forum Blog</div>
-    <h1>A home for everyone who loves English</h1>
-    <p>Welcome! Here you'll find articles from our teachers on grammar, speaking, exams and the everyday adventure of learning a language.</p>
-    <p style="margin-top:14px">This page belongs to its readers too. If you have a question, a story, a useful tip or a word you've just fallen in love with, write it below. Your English doesn't have to be perfect. Come and read, and when you're ready, come and write.</p>
+<section class="bl-mast">
+  <div class="bl-in">
+    <div class="bl-words">
+      <h1>The English Online Forum <span>Blog</span></h1>
+      <p class="bl-sub">A home for everyone who loves English</p>
+      <p>Welcome! Here you'll find articles from our teachers on grammar, speaking, exams and the everyday adventure of learning a language.</p>
+      <p>This page belongs to its readers too. If you have a question, a story, a useful tip or a word you've just fallen in love with, <a href="#eofTalk">share it with us</a>. Your English doesn't have to be perfect.</p>
+    </div>
+    <div class="bl-peng">
+      <div class="bl-bub" id="blBub"><b>a piece of cake</b><span>something very easy</span></div>
+      <img src="assets/img/c426a27bdc.webp" width="362" height="480" alt="The English Online Forum penguin, waving and holding books">
+    </div>
   </div>
-  <section id="eofTalk" data-aid="community"></section>
-  <h2 style="font-family:'Fraunces',serif;font-size:25px;color:var(--accent-dark);margin:0 0 18px">Articles</h2>
-  <div class="blog-grid">
-    
-<a href="eof-blog-merry-christmas-2026.html?v=2" target="_top" class="blog-card">
-  <div class="blog-card-media" style="background:#EFE8EE url('assets/img/eof-christmas-scene.webp') right 12%/auto 235px no-repeat"><span class="blog-card-tag">Announcement</span></div>
-  <div class="blog-card-body">
-    <div class="blog-card-meta">25 December 2026 &middot; 1 min read</div>
+</section>
+<section class="bl-page">
+  <div class="bl-in bl-cols">
+    <div class="bl-main" id="blMain">
+      <div class="bl-tools" id="blTools" hidden>
+        <div class="bl-chips" id="blChips" role="group" aria-label="Topics"></div>
+        <label class="bl-find"><span>Search the blog</span><input type="search" id="blFind" autocomplete="off"></label>
+      </div>
+      <div class="bl-list" id="blList">
+<a href="eof-blog-merry-christmas-2026.html?v=2" target="_top" class="blog-card bl-row bl-first" data-cat="Announcement">
+  <div class="bl-cover c-xmas" aria-hidden="true"><b>Merry<br>Christmas!</b></div>
+  <div class="bl-body">
+    <div class="blog-card-meta"><span class="bl-cat">Announcement</span> <span>25 December 2026 &middot; 1 min read</span></div>
     <h3>Merry Christmas and a Happy New Year from EOF</h3>
     <p>A festive message to our students, with our holiday schedule: last lesson 30 December 2026, lessons resume 11 January 2027.</p>
-    <span class="blog-card-link">Read announcement <i class="fa-solid fa-arrow-right"></i></span>
   </div>
 </a>
-<a href="eof-blog-level-up-signs.html?v=2" target="_top" class="blog-card">
-  <div class="blog-card-media"><span class="blog-card-tag">Study Tips</span></div>
-  <div class="blog-card-body">
-    <div class="blog-card-meta">September 2026 &middot; 5 min read</div>
+<a href="eof-blog-level-up-signs.html?v=2" target="_top" class="blog-card bl-row" data-cat="Study Tips">
+  <div class="bl-cover c-blue" aria-hidden="true"><b class="big">B1 → B2</b></div>
+  <div class="bl-body">
+    <div class="blog-card-meta"><span class="bl-cat">Study Tips</span> <span>September 2026 &middot; 5 min read</span></div>
     <h3>5 Signs You're Ready to Move Up a Level</h3>
     <p>Not sure if you've outgrown your current class? Here's what actually changes when you're ready for the next level — and what doesn't.</p>
-    <span class="blog-card-link">Read article <i class="fa-solid fa-arrow-right"></i></span>
   </div>
 </a>
-<a href="eof-blog-ielts-speaking-4-weeks.html?v=2" target="_top" class="blog-card">
-  <div class="blog-card-media"><span class="blog-card-tag">Exam Prep</span></div>
-  <div class="blog-card-body">
-    <div class="blog-card-meta">September 2026 &middot; 7 min read</div>
+<a href="eof-blog-ielts-speaking-4-weeks.html?v=2" target="_top" class="blog-card bl-row" data-cat="Exam Prep">
+  <div class="bl-cover c-red" aria-hidden="true"><b class="big">4</b><b>weeks</b></div>
+  <div class="bl-body">
+    <div class="blog-card-meta"><span class="bl-cat">Exam Prep</span> <span>September 2026 &middot; 7 min read</span></div>
     <h3>How to Prepare for IELTS Speaking in 4 Weeks</h3>
     <p>Four weeks isn't much time — but it's enough to meaningfully move your Speaking band if you focus on the right things.</p>
-    <span class="blog-card-link">Read article <i class="fa-solid fa-arrow-right"></i></span>
   </div>
 </a>
-<a href="eof-blog-common-mistakes.html?v=2" target="_top" class="blog-card">
-  <div class="blog-card-media"><span class="blog-card-tag">Grammar</span></div>
-  <div class="blog-card-body">
-    <div class="blog-card-meta">August 2026 &middot; 6 min read</div>
+<a href="eof-blog-common-mistakes.html?v=2" target="_top" class="blog-card bl-row" data-cat="Grammar">
+  <div class="bl-cover c-pale" aria-hidden="true"><b><s>I have</s> I am</b><b class="big">25</b></div>
+  <div class="bl-body">
+    <div class="blog-card-meta"><span class="bl-cat">Grammar</span> <span>August 2026 &middot; 6 min read</span></div>
     <h3>10 Common English Mistakes (and How to Fix Them)</h3>
     <p>These mistakes show up in almost every class, at almost every level. Here's why they happen and the fastest way to correct each one.</p>
-    <span class="blog-card-link">Read article <i class="fa-solid fa-arrow-right"></i></span>
   </div>
 </a>
-<a href="eof-blog-daily-practice-vs-cramming.html?v=2" target="_top" class="blog-card">
-  <div class="blog-card-media"><span class="blog-card-tag">Learning Science</span></div>
-  <div class="blog-card-body">
-    <div class="blog-card-meta">August 2026 &middot; 5 min read</div>
+<a href="eof-blog-daily-practice-vs-cramming.html?v=2" target="_top" class="blog-card bl-row" data-cat="Learning Science">
+  <div class="bl-cover c-navy" aria-hidden="true"><b class="big">20</b><b>min a day</b></div>
+  <div class="bl-body">
+    <div class="blog-card-meta"><span class="bl-cat">Learning Science</span> <span>August 2026 &middot; 5 min read</span></div>
     <h3>Why Daily Practice Beats Weekend Cramming</h3>
     <p>20 minutes a day outperforms a 3-hour weekend session — and it's not just discipline. It's how memory actually works.</p>
-    <span class="blog-card-link">Read article <i class="fa-solid fa-arrow-right"></i></span>
   </div>
 </a>
-<a href="eof-blog-general-vs-business-english.html?v=2" target="_top" class="blog-card">
-  <div class="blog-card-media"><span class="blog-card-tag">Course Guidance</span></div>
-  <div class="blog-card-body">
-    <div class="blog-card-meta">July 2026 &middot; 4 min read</div>
+<a href="eof-blog-general-vs-business-english.html?v=2" target="_top" class="blog-card bl-row" data-cat="Course Guidance">
+  <div class="bl-cover c-pale2" aria-hidden="true"><b>Hi there!</b><b class="ser">Dear Ms. Lee,</b></div>
+  <div class="bl-body">
+    <div class="blog-card-meta"><span class="bl-cat">Course Guidance</span> <span>July 2026 &middot; 4 min read</span></div>
     <h3>General English or Business English? How to Choose</h3>
     <p>Both build real fluency — the right choice depends on what you actually need English for in the next year, not the next ten.</p>
-    <span class="blog-card-link">Read article <i class="fa-solid fa-arrow-right"></i></span>
   </div>
 </a>
+      </div>
+      <p class="bl-none" id="blNone" role="status" hidden></p>
+      <nav class="bl-pages" id="blPages" aria-label="Blog pages" hidden></nav>
+    </div>
+    <aside class="bl-side"><section id="eofTalk" data-aid="community"></section></aside>
   </div>
-</div>
 </section>
 
 <!-- ================= MASCOT FLOATING BUTTON ================= -->
@@ -778,4 +841,5 @@
 </script>
 </html>
 <script defer src="eof-reads.js?v=2"></script>
-<script defer src="eof-comments.js?v=1"></script>
+<script defer src="eof-blog-list.js?v=1"></script>
+<script defer src="eof-comments.js?v=2"></script>
