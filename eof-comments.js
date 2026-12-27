@@ -44,7 +44,7 @@
       items.innerHTML = '';
       if (T.wait.length && me && me.role !== 'admin') { var w = el('div', 'tk-wait'); w.append(el('h3', '', 'Waiting for approval')); T.wait.forEach(function (c) { var d = el('div', 'tk-c'); d.append(person(c), words(c)); w.append(d); }); items.append(w); }
       T.list.sort(function (a, b) { return kind === 'article' ? a.at - b.at : b.at - a.at; });
-      if (!T.list.length) items.append(el('p', '', board ? 'Nothing here yet. Be the first to share something.' : word ? 'No sentences yet. Be the first!' : 'No comments yet.'));
+      if (!T.list.length) items.append(el('p', '', T.bad ? 'This could not be loaded. Please refresh the page.' : !T.ready ? 'Loading…' : board ? 'Nothing here yet. Be the first to share something.' : word ? 'No sentences yet. Be the first!' : 'No comments yet.'));
       var few = board ? 4 : word ? 3 : 1e9, show = all ? T.list : T.list.slice(0, few);
       show.forEach(function (c) {
         var d = el('div', 'tk-c' + (c.role === 'student' ? '' : ' team')), t = person(c); if (me) t.append(ends(c)); d.append(t, words(c));
@@ -67,8 +67,8 @@
     };
     if (kind === 'article') { fetch(API + '/articleLikes/' + aid + '?key=' + KEY).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) { likes = d && d.fields && +d.fields.n.integerValue || 0; drawLike(); }).catch(function () { }); drawLike(); }
     fetch(API + ':runQuery?key=' + KEY, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ structuredQuery: { from: [{ collectionId: 'blogComments' }], where: { fieldFilter: { field: { fieldPath: 'aid' }, op: 'EQUAL', value: { stringValue: aid } } }, limit: 300 } }) })
-      .then(function (r) { if (!r.ok) throw r.status; return r.json(); }).then(function (r) { T.list = r.filter(function (x) { return x.document; }).map(function (x) { var f = x.document.fields, s = function (k) { return f[k] && f[k].stringValue || ''; }; return { id: x.document.name.split('/').pop(), aid: aid, name: s('name'), role: s('role'), uid: s('uid'), sid: s('sid') || null, text: s('text'), at: new Date(f.at.timestampValue) }; }); T.draw(); })
-      .catch(function () { items.innerHTML = ''; items.append(el('p', '', 'This could not be loaded. Please refresh the page.')); });
+      .then(function (r) { if (!r.ok) throw r.status; return r.json(); }).then(function (r) { var mine = T.list; T.ready = true; T.list = r.filter(function (x) { return x.document; }).map(function (x) { var f = x.document.fields, s = function (k) { return f[k] && f[k].stringValue || ''; }; return { id: x.document.name.split('/').pop(), aid: aid, name: s('name'), role: s('role'), uid: s('uid'), sid: s('sid') || null, text: s('text'), at: new Date(f.at.timestampValue) }; }); mine.forEach(function (c) { if (!T.list.some(function (y) { return y.id === c.id; })) T.list.push(c); }); T.draw(); })
+      .catch(function () { T.bad = true; T.draw(); });
     T.mine = function () { P.getDocs(P.query(P.collection(P.db, 'blogPending'), P.where('uid', '==', me.uid))).then(function (q) { T.wait = q.docs.map(function (d) { var x = d.data(); return Object.assign({}, x, { id: d.id, at: when(x.at) }); }).filter(function (c) { return c.aid === aid; }); T.draw(); }).catch(function (e) { console.warn('pending', e); }); };
     T.form(); talks.push(T); return T;
   }
@@ -89,7 +89,7 @@
     else { var t = await get('teachers', u.uid); if (t && t.active === true) x = { role: 'teacher', name: t.name, sid: null };
       else { var q = await M.getDocs(M.query(M.collection(M.db, 'students'), M.where('authUid', '==', u.uid), M.where('portalBlocked', '==', false), M.limit(1))).catch(function () { return { empty: true }; }); if (!q.empty) { var n = q.docs[0].data().name.trim().split(/\s+/); x = { role: 'student', name: n[0] + (n[1] ? ' ' + n[n.length - 1][0] + '.' : ''), sid: q.docs[0].id }; } } }
     if (!x) return; x.uid = u.uid; P = M; me = x;
-    if (me.role === 'admin') tools = (await import('./eof-blog-admin.js?v=3')).start({ P: M, el: el, button: button, twice: twice, person: person, words: words, when: when, talks: function () { return talks; }, showWord: showWord });
+    if (me.role === 'admin') tools = (await import('./eof-blog-admin.js?v=4')).start({ P: M, el: el, button: button, twice: twice, person: person, words: words, when: when, talks: function () { return talks; }, showWord: showWord });
     talks.forEach(function (t) { t.form(); t.draw(); if (me.role !== 'admin' && t.aid === 'community') t.mine(); });
   }).catch(function (e) { console.warn('comments', e); });
 })();
