@@ -12,6 +12,6 @@
   fetch('https://firestore.googleapis.com/v1/projects/eof-student-portal/databases/(default)/documents/blogArticles/' + id + '?key=AIzaSyDYEfw4z9W3gPMUw4VArdRAY--OnAFvNIg').then(function (r) { if (r.status === 404) return null; if (!r.ok) throw r.status; return r.json(); }).then(function (d) {
     if (!d) { none('Article not found', 'This article is no longer on our blog.'); return; }
     var g = function (k) { return d.fields[k] && d.fields[k].stringValue || ''; }; window.EOF_ARTICLE = { id: id, title: g('title'), topic: g('topic'), name: g('name'), role: g('role'), text: g('text'), at: new Date(d.fields.at.timestampValue) }; show(window.EOF_ARTICLE);
-    talk.dataset.aid = 's-' + id; ['eof-reads.js?v=4', 'eof-comments.js?v=5', 'eof-subscribe.js?v=2'].forEach(function (x) { var s = document.createElement('script'); s.src = x; s.async = false; document.body.append(s); });
+    talk.dataset.aid = 's-' + id; ['eof-reads.js?v=4', 'eof-comments.js?v=6', 'eof-subscribe.js?v=2'].forEach(function (x) { var s = document.createElement('script'); s.src = x; s.async = false; document.body.append(s); });
   }).catch(function () { none('This article could not be loaded', 'Please check your connection and refresh the page.'); });
 })();

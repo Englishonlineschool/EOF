@@ -5,12 +5,12 @@ const TOPICS = ['Student Stories', 'Study Tips', 'Grammar', 'Exam Prep', 'Learni
 export function start(X) {
   const { P, el, button, twice, person, words, when } = X, { db, doc, setDoc, deleteDoc, getDoc, getDocs, collection, serverTimestamp } = P;
   const desk = document.getElementById('blDesk'), s = el('style');
-  s.textContent = '#blDesk{background:#E3EAF9;border-radius:18px;padding:20px 18px;margin-bottom:46px;color:var(--text);font-size:15px;scroll-margin-top:130px}#blDesk h2{font:600 23px/1.25 Fraunces,serif;color:var(--accent-dark);margin:0 0 4px}#blDesk h3,.ad-f h3{font:600 15.5px Poppins,sans-serif;color:var(--accent-dark);margin:20px 0 10px}#blDesk>p{margin:0;line-height:1.55}.ad-f{background:#fff;border:1.5px solid #8FA0C4;border-radius:14px;padding:16px;margin-top:12px;font-size:15px}.ad-f h3{margin-top:0}.ad-f label{display:block;font-weight:600;font-size:14px;color:var(--accent);margin:12px 0 5px}.ad-f input:not([type=checkbox]),.ad-f textarea,.ad-f select{width:100%;box-sizing:border-box;border:1.5px solid #C5CFE3;border-radius:10px;padding:9px 12px;font:400 15.5px/1.5 Poppins,sans-serif;color:var(--text);background:#fff}.ad-f textarea{resize:vertical;min-height:76px}.ad-f label.ck{display:flex;gap:10px;align-items:flex-start;font-weight:400;color:var(--text);line-height:1.5}.ad-f .ck input{width:19px;height:19px;flex:none;margin:1px 0 0}.ad-f :focus-visible{outline:3px solid #9DB2E8;outline-offset:2px}.ad-row{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}.tk-c .ad-row{margin-top:10px}.ad-row .tk-btn,.ad-row .tk-more{padding:9px 18px;font-size:14px}#blDesk .tk-c{margin-bottom:10px}';
+  s.textContent = '#blDesk{background:#E3EAF9;border-radius:18px;padding:20px 18px;margin-bottom:46px;color:var(--text);font-size:15px;scroll-margin-top:130px}#blDesk h2{font:600 23px/1.25 Fraunces,serif;color:var(--accent-dark);margin:0 0 4px}#blDesk h3,.desk-form h3{font:600 15.5px Poppins,sans-serif;color:var(--accent-dark);margin:20px 0 10px}#blDesk>p{margin:0;line-height:1.55}.desk-form{background:#fff;border:1.5px solid #8FA0C4;border-radius:14px;padding:16px;margin-top:12px;font-size:15px}.desk-form h3{margin-top:0}.desk-form label{display:block;font-weight:600;font-size:14px;color:var(--accent);margin:12px 0 5px}.desk-form input:not([type=checkbox]),.desk-form textarea,.desk-form select{width:100%;box-sizing:border-box;border:1.5px solid #C5CFE3;border-radius:10px;padding:9px 12px;font:400 15.5px/1.5 Poppins,sans-serif;color:var(--text);background:#fff}.desk-form textarea{resize:vertical;min-height:76px}.desk-form label.ck{display:flex;gap:10px;align-items:flex-start;font-weight:400;color:var(--text);line-height:1.5}.desk-form .ck input{width:19px;height:19px;flex:none;margin:1px 0 0}.desk-form :focus-visible{outline:3px solid #9DB2E8;outline-offset:2px}.desk-row{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}.tk-c .desk-row{margin-top:10px}.desk-row .tk-btn,.desk-row .tk-more{padding:9px 18px;font-size:14px}#blDesk .tk-c{margin-bottom:10px}';
   document.head.append(s);
   let pending = [], reports = [], subs = null;
   const say = (m, t, bad) => { m.className = 'tk-msg' + (bad ? ' bad' : ''); m.textContent = t; }, FAIL = 'This did not work. Please check your connection and try again.';
   const msg = () => { const m = el('p', 'tk-msg'); m.setAttribute('role', 'status'); return m; };
-  const field = (f, label, tag, v, max) => { const l = el('label', '', label), i = el(tag); i.id = 'ad' + Math.random().toString(36).slice(2); l.htmlFor = i.id; if (max) i.maxLength = max; f.append(l, i); if (v) i.value = v; return i; };
+  const field = (f, label, tag, v, max) => { const l = el('label', '', label), i = el(tag); i.id = 'desk' + Math.random().toString(36).slice(2); l.htmlFor = i.id; if (max) i.maxLength = max; f.append(l, i); if (v) i.value = v; return i; };
   const busy = async (bs, m, work) => { bs.forEach(b => b.disabled = true); say(m, ''); try { await work(); } catch (e) { console.warn(e); say(m, FAIL, true); } bs.forEach(b => b.disabled = false); };
 
   async function publish(c) {
@@ -24,27 +24,27 @@ export function start(X) {
     if (!desk) return; desk.hidden = false; desk.innerHTML = ''; desk.append(el('h2', '', 'Your blog desk'), el('p', '', 'Only you can see this box.'));
     desk.append(el('h3', '', 'Waiting for your approval (' + pending.length + ')')); if (!pending.length) desk.append(el('p', '', 'Nothing is waiting.'));
     pending.sort((a, b) => a.at - b.at).forEach(c => {
-      const d = el('div', 'tk-c'), r = el('div', 'ad-row'), m = msg(), gone = () => { pending = pending.filter(p => p !== c); draw(); };
+      const d = el('div', 'tk-c'), r = el('div', 'desk-row'), m = msg(), gone = () => { pending = pending.filter(p => p !== c); draw(); };
       const y = button('tk-btn', 'Approve', () => busy([y, n], m, async () => { await publish(c); gone(); })), n = twice('tk-more', 'Reject', 'Press again to reject', () => busy([y, n], m, async () => { await deleteDoc(doc(db, 'blogPending', c.id)); gone(); }));
       y.setAttribute('aria-label', 'Approve post by ' + c.name); d.append(person(c)); d.append(words(c)); r.append(y, n); d.append(r, m); desk.append(d);
     });
     const ids = [...new Set(reports.map(r => r.cid))]; desk.append(el('h3', '', 'Reported by readers (' + ids.length + ')')); if (!ids.length) desk.append(el('p', '', 'Nothing has been reported.'));
     ids.forEach(cid => {
-      const rs = reports.filter(r => r.cid === cid), c = rs[0].c, d = el('div', 'tk-c'), r = el('div', 'ad-row'), m = msg();
+      const rs = reports.filter(r => r.cid === cid), c = rs[0].c, d = el('div', 'tk-c'), r = el('div', 'desk-row'), m = msg();
       const x = twice('tk-btn', 'Delete it', 'Press again to delete', () => busy([x, k], m, async () => { await deleteDoc(doc(db, 'blogComments', cid)); X.talks().forEach(t => t.remove(cid)); await clear(cid); })), k = button('tk-more', 'Keep it', () => busy([x, k], m, () => clear(cid)));
       d.append(person(c), words(c), el('p', 'tk-note', 'Reported by ' + rs.map(r => r.name).join(', '))); r.append(x, k); d.append(r, m); desk.append(d);
     });
-    desk.append(el('h3', '', 'Word of the Week')); const wr = el('div', 'ad-row'); wr.style.marginTop = 0; const w = button('tk-more', 'Choose a new word', () => { w.hidden = true; wordForm(wr); }); wr.append(w); desk.append(wr);
+    desk.append(el('h3', '', 'Word of the Week')); const wr = el('div', 'desk-row'); wr.style.marginTop = 0; const w = button('tk-more', 'Choose a new word', () => { w.hidden = true; wordForm(wr); }); wr.append(w); desk.append(wr);
     desk.append(el('h3', '', 'Email subscribers'), el('p', '', subs == null ? 'The number could not be loaded.' : subs === 1 ? '1 person gets an email about new articles.' : subs + ' people get an email about new articles.'));
   }
   function wordForm(after) {
-    const f = el('form', 'ad-f'), w = field(f, 'Word or phrase', 'input', '', 60), n = field(f, 'Meaning', 'textarea', '', 200), x = field(f, 'Example sentence', 'textarea', '', 200), r = el('div', 'ad-row'), m = msg(); let at = Math.floor(Math.random() * WORDS.length);
+    const f = el('form', 'desk-form'), w = field(f, 'Word or phrase', 'input', '', 60), n = field(f, 'Meaning', 'textarea', '', 200), x = field(f, 'Example sentence', 'textarea', '', 200), r = el('div', 'desk-row'), m = msg(); let at = Math.floor(Math.random() * WORDS.length);
     const b = el('button', 'tk-btn', 'Publish'), g = button('tk-more', 'Suggest one', () => { [w.value, n.value, x.value] = WORDS[at++ % WORDS.length]; }); b.type = 'submit'; r.append(b, g, button('tk-more', 'Cancel', draw)); f.append(el('p', 'tk-note', 'It replaces the word on the page now and starts a new list of sentences.'), r, m); after.after(f); w.focus();
     f.onsubmit = e => { e.preventDefault(); if (!w.value.trim() || !n.value.trim()) { say(m, 'Please write the word and its meaning.', true); return; } busy([b, g], m, async () => { const v = { id: 'word-' + Date.now().toString(36), word: w.value.trim(), meaning: n.value.trim(), example: x.value.trim() }; await setDoc(doc(db, 'blogWord', 'current'), { ...v, at: serverTimestamp() }); X.showWord(v); X.talks().forEach(t => t.form()); draw(); }); };
   }
   function articleForm(box, a, isNew, close) {
-    const f = el('form', 'ad-f'); f.append(el('h3', '', isNew ? 'Make this an article' : 'Edit this article'));
-    const t = field(f, 'Title', 'input', a.title, 100), k = field(f, 'Topic', 'select'), n = field(f, 'Written by', 'input', a.name, 60), x = field(f, 'Text (leave an empty line between paragraphs)', 'textarea', a.text, 12000), r = el('div', 'ad-row'), m = msg(); x.style.minHeight = '220px'; TOPICS.forEach(o => k.append(el('option', '', o))); if (a.topic) k.value = a.topic;
+    const f = el('form', 'desk-form'); f.append(el('h3', '', isNew ? 'Make this an article' : 'Edit this article'));
+    const t = field(f, 'Title', 'input', a.title, 100), k = field(f, 'Topic', 'select'), n = field(f, 'Written by', 'input', a.name, 60), x = field(f, 'Text (leave an empty line between paragraphs)', 'textarea', a.text, 12000), r = el('div', 'desk-row'), m = msg(); x.style.minHeight = '220px'; TOPICS.forEach(o => k.append(el('option', '', o))); if (a.topic) k.value = a.topic;
     let ck; if (isNew) { const l = el('label', 'ck'); ck = el('input'); ck.type = 'checkbox'; l.append(ck, el('span', '', 'The writer agrees to this. If the writer is under 18, a parent agrees too.')); f.append(l, el('p', 'tk-note', 'Subscribers get an email about it within about an hour or two.')); }
     const b = el('button', 'tk-btn', isNew ? 'Publish article' : 'Save'); b.type = 'submit'; r.append(b, button('tk-more', 'Cancel', () => { f.remove(); close(); })); f.append(r, m); box.append(f); t.focus();
     f.onsubmit = e => { e.preventDefault(); if (!t.value.trim() || !x.value.trim() || !n.value.trim()) { say(m, 'Please fill in the title, the name and the text.', true); return; } if (ck && !ck.checked) { say(m, 'Please confirm that the writer agrees.', true); return; }
@@ -55,7 +55,7 @@ export function start(X) {
       }); };
   }
   const A = window.EOF_ARTICLE;
-  if (A) { const r = el('div', 'ad-row'), m = msg(), host = document.getElementById('arBody'), e = button('tk-more', 'Edit article', () => { r.hidden = true; r.style.display = 'none'; articleForm(hold, A, false, () => { r.style.display = ''; }); }), d = twice('tk-more', 'Delete article', 'Press again to delete', () => busy([e, d], m, async () => { await deleteDoc(doc(db, 'blogArticles', A.id)); location.href = 'eof-blog.html?v=5'; })), hold = el('div'); r.append(e, d); hold.append(r, m); host.after(hold); }
+  if (A) { const r = el('div', 'desk-row'), m = msg(), host = document.getElementById('arBody'), e = button('tk-more', 'Edit article', () => { r.hidden = true; r.style.display = 'none'; articleForm(hold, A, false, () => { r.style.display = ''; }); }), d = twice('tk-more', 'Delete article', 'Press again to delete', () => busy([e, d], m, async () => { await deleteDoc(doc(db, 'blogArticles', A.id)); location.href = 'eof-blog.html?v=5'; })), hold = el('div'); r.append(e, d); hold.append(r, m); host.after(hold); }
   if (desk) (async () => {
     const all = c => getDocs(collection(db, c)).then(q => q.docs.map(d => ({ ...d.data(), id: d.id })));
     try { pending = (await all('blogPending')).map(c => ({ ...c, at: when(c.at) })); } catch (e) { console.warn('pending', e); }
@@ -63,5 +63,5 @@ export function start(X) {
     try { subs = (await all('blogSubs')).filter(x => x.state === 'on').length; } catch (e) { console.warn('subs', e); }
     draw(); if (/[?&]desk/.test(location.search)) desk.scrollIntoView();
   })();
-  return { gone: cid => { clear(cid).catch(e => console.warn(e)); }, offer: (c, d) => { const r = el('div', 'ad-row'), b = button('tk-more', 'Make it an article', () => { r.style.display = 'none'; articleForm(d, { name: c.name, role: c.role, text: c.text }, true, () => { r.style.display = ''; }); }); r.append(b); d.append(r); } };
+  return { gone: cid => { clear(cid).catch(e => console.warn(e)); }, offer: (c, d) => { const r = el('div', 'desk-row'), b = button('tk-more', 'Make it an article', () => { r.style.display = 'none'; articleForm(d, { name: c.name, role: c.role, text: c.text }, true, () => { r.style.display = ''; }); }); r.append(b); d.append(r); } };
 }
