@@ -2,8 +2,8 @@
    Only a number is stored (articleReads/{article}.n): nothing about the reader. Only the admin can see it. */
 (function () {
   var KEY = 'AIzaSyDYEfw4z9W3gPMUw4VArdRAY--OnAFvNIg', ROOT = 'projects/eof-student-portal/databases/(default)/documents';
-  var slug = function (u) { var a = String(u).match(/eof-blog-article\.html\?(?:.*&)?id=([a-z0-9-]+)/); if (a) return 's-' + a[1]; var m = String(u).match(/eof-blog-([a-z0-9-]+)\.html/); return m && m[1]; };
-  var me = slug(location.pathname + location.search);
+  var slug = function (u) { var m = String(u).match(/eof-blog-([a-z0-9-]+)\.html/); return m && m[1]; };
+  var me = slug(location.pathname);
   function count() {
     if (!me) return;
     var k = 'eofRead:' + me, today = new Date().toISOString().slice(0, 10), left = 10, t;
@@ -24,6 +24,6 @@
     var n = {}; (await P.getDocs(P.collection(P.db, 'articleReads'))).docs.forEach(function (d) { n[d.id] = d.data().n || 0; });
     var line = function (s) { var x = n[s] || 0, e = document.createElement('span'); e.className = 'admin-reads'; e.style.cssText = 'flex:0 0 100%;display:block;font-size:12.5px'; e.textContent = 'Total reads: ' + x.toLocaleString('en-GB') + ' (only you see this)'; return e; };
     var meta = me && document.querySelector('.post-meta'); if (meta) meta.appendChild(line(me));
-    var all = function () { document.querySelectorAll('.blog-card').forEach(function (c) { if (c.querySelector('.admin-reads')) return; var s = slug(c.getAttribute('href')), m = c.querySelector('.blog-card-meta'); if (s && m) m.appendChild(line(s)); }); }; all(); document.addEventListener('eof-rows', all);
+    document.querySelectorAll('.blog-card').forEach(function (c) { var s = slug(c.getAttribute('href')), m = c.querySelector('.blog-card-meta'); if (s && m) m.appendChild(line(s)); });
   }).catch(function (e) { console.warn('reads', e); });
 })();
