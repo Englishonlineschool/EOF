@@ -1,7 +1,7 @@
 /* Article reads. A read = the article was on screen for 10 seconds; counted once a day per browser, and never for the admin.
    Only a number is stored (articleReads/{article}.n): nothing about the reader. Only the admin can see it. */
 (function () {
-  var KEY = '', ROOT = 'projects/eof-student-portal/databases/(default)/documents';
+  var KEY = 'AIzaSyDYEfw4z9W3gPMUw4VArdRAY--OnAFvNIg', ROOT = 'projects/eof-student-portal/databases/(default)/documents';
   var slug = function (u) { var m = String(u).match(/eof-blog-([a-z0-9-]+)\.html/); return m && m[1]; };
   var me = slug(location.pathname);
   function count() {
