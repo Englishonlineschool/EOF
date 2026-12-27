@@ -93,6 +93,29 @@ service cloud.firestore {
       allow update: if request.resource.data.keys().hasOnly(['n']) && request.resource.data.n == resource.data.n + 1;
     }
 
+    // 27 Dec 2026 — Blog likes: one number per post. Everyone can see it and add or take back exactly 1.
+    match /articleLikes/{aid} {
+      allow read: if true;
+      allow write: if isAdmin();
+      allow create: if aid.matches('^[a-z0-9-]{3,60}$') && request.resource.data.keys().hasOnly(['n']) && request.resource.data.n == 1;
+      allow update: if request.resource.data.keys().hasOnly(['n']) && request.resource.data.n >= 0 && request.resource.data.n in [resource.data.n + 1, resource.data.n - 1];
+    }
+
+    // 27 Dec 2026 — Blog comments. Everyone can read them. Only a student with an open account, an active teacher or the admin can write one,
+    // under her own name. The writer or the admin can delete it; nobody can change one.
+    match /blogComments/{cid} {
+      function c() { return request.resource.data; }
+      function stu() { return get(/databases/$(database)/documents/students/$(c().sid)).data; }
+      allow read: if true;
+      allow delete: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
+      allow create: if signedIn() && c().keys().hasOnly(['aid', 'name', 'role', 'uid', 'sid', 'text', 'at']) &&
+        c().aid is string && c().aid.matches('^[a-z0-9-]{3,60}$') && c().uid == request.auth.uid && c().at == request.time &&
+        c().text is string && c().text.size() > 0 && c().text.size() <= 1000 && c().name is string && c().name.size() <= 60 &&
+        ((c().role == 'admin' && c().sid == null && isAdmin()) ||
+         (c().role == 'teacher' && c().sid == null && isTeacher() && c().name == teacherDoc().data.name) ||
+         (c().role == 'student' && c().sid is string && stu().authUid == request.auth.uid && stu().portalBlocked == false && c().name.split(' ')[0] == stu().name.split(' ')[0]));
+    }
+
     // 25 Dec 2026 — Student questionnaire after a placement test. Anyone can ADD one set of answers (logged in or not);
     // a student ID may only be given by that logged-in student. Only the admin can read, change or delete them.
     match /questionnaires/{qid} {

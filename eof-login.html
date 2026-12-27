@@ -75,6 +75,8 @@ const forgot = document.getElementById("forgotBtn");
 let resetMode = false;
 
 async function goHome(user) {
+  const next = new URLSearchParams(location.search).get("next") || "";   // back to the blog post they came from
+  if (/^eof-blog[a-z0-9-]*\.html$/.test(next)) { const staff = await isStaff(user); try { localStorage.setItem("eofPortal", staff ? "staff" : "student"); } catch (e) { } location.replace(next); return; }
   location.replace((await isStaff(user)) ? "eof-admin.html" : "eof-account.html");
 }
 
