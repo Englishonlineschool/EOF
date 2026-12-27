@@ -113,17 +113,17 @@ service cloud.firestore {
           get(/databases/$(database)/documents/students/$(c.sid)).data.portalBlocked == false &&
           c.name.split(' ')[0] == get(/databases/$(database)/documents/students/$(c.sid)).data.name.split(' ')[0]));
     }
-    // Everyone can read these. Comments under articles appear at once; posts on the blog page ('community') only the admin can publish.
+    // Everyone can read these. Comments under articles and Word of the Week sentences appear at once; posts on the blog page ('community') only the admin can publish.
     // The writer or the admin can delete one; nobody can change one.
     match /blogComments/{cid} {
       allow read: if true;
       allow delete: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
-      allow create: if blogText(request.resource.data) && (isAdmin() || (request.resource.data.aid != 'community' && !request.resource.data.aid.matches('^word-.*') && blogMember(request.resource.data)));
+      allow create: if blogText(request.resource.data) && (isAdmin() || (request.resource.data.aid != 'community' && blogMember(request.resource.data)));
     }
     // Posts waiting for the admin's approval: only the writer and the admin can see them.
     match /blogPending/{pid} {
       allow read, delete: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
-      allow create: if blogText(request.resource.data) && (request.resource.data.aid == 'community' || request.resource.data.aid.matches('^word-[a-z0-9]+$')) && blogMember(request.resource.data);
+      allow create: if blogText(request.resource.data) && request.resource.data.aid == 'community' && blogMember(request.resource.data);
     }
     // A logged-in reader reports a comment; only the admin sees the reports.
     match /blogReports/{rid} {

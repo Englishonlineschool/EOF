@@ -2,8 +2,8 @@
    Likes: everyone. Writing: people with an EOF account (students, teachers, admin).
    Visitors only use small background requests; the login code loads only on devices that have logged in before,
    and the admin's tools (eof-blog-admin.js) only for the admin.
-   Comments under articles appear at once. Posts on the blog page (aid "community") and Word of the Week sentences
-   (aid "word-…") wait in blogPending until the admin approves them.
+   Comments under articles and Word of the Week sentences (aid "word-…") appear at once.
+   Posts on the blog page (aid "community") wait in blogPending until the admin approves them.
    Data: articleLikes/{post}.n, blogComments|blogPending/{id} {aid, name, role, uid, sid, text, at}, blogReports/{comment_uid}, blogWord/current. */
 (function () {
   var main = document.getElementById('eofTalk'); if (!main) return;
@@ -57,12 +57,12 @@
     T.form = function () {
       form.innerHTML = '';
       if (!me) { var l = el('div', 'tk-login'), a = el('a', 'tk-btn', 'Log in'), q = location.search.match(/[?&]id=([a-z0-9-]+)/); l.append(el('span', '', 'Log in to your EOF account to ' + (board ? 'share something.' : word ? 'write your sentence.' : 'comment.')), a); a.href = 'eof-login.html?next=' + encodeURIComponent(location.pathname.split('/').pop() + (q ? '?id=' + q[1] : '')); form.append(l); return; }
-      var held = kind !== 'article' && me.role !== 'admin', id = 'tkText' + (word ? 'W' : ''), f = el('form', 'tk-form'), lab = el('label', '', board ? 'What would you like to share?' : word ? 'Use it in your own sentence' : 'Add a comment'), ta = el('textarea'), row = el('div', 'tk-row'), b = el('button', 'tk-btn', board ? 'Share' : word ? 'Send' : 'Comment'), m = el('p', 'tk-msg');
-      ta.id = id; lab.htmlFor = id; ta.maxLength = MAX; if (word) ta.style.minHeight = '64px'; b.type = 'submit'; m.setAttribute('role', 'status'); row.append(el('span', '', 'Posting as ' + me.name), b); f.append(lab, ta); if (held) f.append(el('p', 'tk-note', 'Our team reads every ' + (word ? 'sentence' : 'post') + ' before it appears here.')); f.append(row, m); form.append(f);
+      var held = board && me.role !== 'admin', id = 'tkText' + (word ? 'W' : ''), f = el('form', 'tk-form'), lab = el('label', '', board ? 'What would you like to share?' : word ? 'Use it in your own sentence' : 'Add a comment'), ta = el('textarea'), row = el('div', 'tk-row'), b = el('button', 'tk-btn', board ? 'Share' : word ? 'Send' : 'Comment'), m = el('p', 'tk-msg');
+      ta.id = id; lab.htmlFor = id; ta.maxLength = MAX; if (word) ta.style.minHeight = '64px'; b.type = 'submit'; m.setAttribute('role', 'status'); row.append(el('span', '', 'Posting as ' + me.name), b); f.append(lab, ta); if (held) f.append(el('p', 'tk-note', 'Our team reads every post before it appears here.')); f.append(row, m); form.append(f);
       f.onsubmit = function (e) {
         e.preventDefault(); var text = ta.value.trim(); m.className = 'tk-msg'; if (!text) { m.className = 'tk-msg bad'; m.textContent = 'Please write something first.'; ta.focus(); return; }
         b.disabled = true; m.textContent = 'Sending…'; var ref = P.doc(P.collection(P.db, held ? 'blogPending' : 'blogComments')), c = { aid: aid, name: me.name, role: me.role, uid: me.uid, sid: me.sid, text: text, at: P.serverTimestamp() };
-        P.setDoc(ref, c).then(function () { (held ? T.wait : T.list).push(Object.assign({}, c, { id: ref.id, at: new Date() })); ta.value = ''; m.textContent = held ? 'Thank you! Your ' + (word ? 'sentence' : 'post') + ' will appear once our team has approved it.' : kind === 'article' ? 'Your comment is posted.' : 'Shared. Thank you!'; T.draw(); }).catch(function (x) { console.warn(x); m.className = 'tk-msg bad'; m.textContent = 'This could not be posted. Please check your connection and try again.'; }).then(function () { b.disabled = false; });
+        P.setDoc(ref, c).then(function () { (held ? T.wait : T.list).push(Object.assign({}, c, { id: ref.id, at: new Date() })); ta.value = ''; m.textContent = held ? 'Thank you! Your post will appear once our team has approved it.' : kind === 'article' ? 'Your comment is posted.' : word ? 'Your sentence is posted. Well done!' : 'Shared. Thank you!'; T.draw(); }).catch(function (x) { console.warn(x); m.className = 'tk-msg bad'; m.textContent = 'This could not be posted. Please check your connection and try again.'; }).then(function () { b.disabled = false; });
       };
     };
     if (kind === 'article') { fetch(API + '/articleLikes/' + aid + '?key=' + KEY).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) { likes = d && d.fields && +d.fields.n.integerValue || 0; drawLike(); }).catch(function () { }); drawLike(); }
@@ -77,7 +77,7 @@
   function showWord(w) {   // {id, word, meaning, example}
     if (!wbox) return; talks = talks.filter(function (t) { return t.box !== wbox; }); wbox.innerHTML = ''; wbox.className = 'word'; wbox.hidden = !w; if (!w) return;
     var c = el('div', 'tk-word'); c.append(el('small', '', 'Word of the Week'), el('b', '', w.word), el('p', '', w.meaning)); if (w.example) c.append(el('i', '', w.example)); wbox.append(c);
-    var T = Talk(wbox, w.id, 'word'); if (me && me.role !== 'admin') T.mine();
+    Talk(wbox, w.id, 'word');
   }
   Talk(main, main.dataset.aid, board ? 'board' : 'article');
   if (wbox) fetch(API + '/blogWord/current?key=' + KEY).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) { if (!d || !d.fields) return; var g = function (k) { return d.fields[k] && d.fields[k].stringValue || ''; }; if (g('word')) showWord({ id: g('id'), word: g('word'), meaning: g('meaning'), example: g('example') }); }).catch(function () { });
@@ -90,6 +90,6 @@
       else { var q = await M.getDocs(M.query(M.collection(M.db, 'students'), M.where('authUid', '==', u.uid), M.where('portalBlocked', '==', false), M.limit(1))).catch(function () { return { empty: true }; }); if (!q.empty) { var n = q.docs[0].data().name.trim().split(/\s+/); x = { role: 'student', name: n[0] + (n[1] ? ' ' + n[n.length - 1][0] + '.' : ''), sid: q.docs[0].id }; } } }
     if (!x) return; x.uid = u.uid; P = M; me = x;
     if (me.role === 'admin') tools = (await import('./eof-blog-admin.js?v=1')).start({ P: M, el: el, button: button, twice: twice, person: person, words: words, when: when, talks: function () { return talks; }, showWord: showWord });
-    talks.forEach(function (t) { t.form(); t.draw(); if (me.role !== 'admin' && (board)) t.mine(); });
+    talks.forEach(function (t) { t.form(); t.draw(); if (me.role !== 'admin' && t.aid === 'community') t.mine(); });
   }).catch(function (e) { console.warn('comments', e); });
 })();

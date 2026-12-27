@@ -1103,14 +1103,14 @@ function blogAlert_() {
   if (!last) { props.setProperty('blogSince', now.toISOString()); return; }
   const since = new Date(last), page = function (aid) { return aid === 'community' || /^word-/.test(aid) ? 'eof-blog.html' : /^s-/.test(aid) ? 'eof-blog-article.html?id=' + aid.slice(2) : 'eof-blog-' + aid + '.html'; };
   const wait = query_(null, 'blogPending', 'at', since), rep = query_(null, 'blogReports', 'at', since);
-  const com = query_(null, 'blogComments', 'at', since).filter(function (c) { return c.role !== 'admin' && c.aid !== 'community' && !/^word-/.test(c.aid); });
+  const com = query_(null, 'blogComments', 'at', since).filter(function (c) { return c.role !== 'admin' && c.aid !== 'community'; });
   const newest = wait.concat(rep, com).map(function (x) { return x.at; }).sort().pop();
   if (!newest) return;
   if (MailApp.getRemainingDailyQuota() < 5) return;
   const rows = [], text = [], add = function (t, x, sub) { rows.push('<div style="border-top:1px solid #E6EBF5;padding:10px 0"><div style="font-size:12px;color:#6B7385">' + esc_(t) + '</div>' + esc_(clip_(x, 600)).replace(/\n/g, '<br>') + (sub ? '<div style="font-size:13px;margin-top:4px">' + sub + '</div>' : '') + '</div>'); text.push(t + ': ' + clip_(x, 600)); };
-  wait.forEach(function (c) { add((/^word-/.test(c.aid) ? 'Word of the Week sentence' : 'Post') + ' waiting for your approval, by ' + c.name, c.text); });
+  wait.forEach(function (c) { add('Post waiting for your approval, by ' + c.name, c.text); });
   rep.forEach(function (r) { let c = null; try { c = doc_(fetch_(BASE + '/blogComments/' + r.cid)); } catch (e) { } if (c) add('Comment by ' + c.name + ', reported by ' + r.name, c.text); });
-  com.forEach(function (c) { add('New comment by ' + c.name, c.text, '<a href="' + SITE + '/' + page(c.aid) + '">See the article</a>'); });
+  com.forEach(function (c) { add((/^word-/.test(c.aid) ? 'New Word of the Week sentence by ' : 'New comment by ') + c.name, c.text, '<a href="' + SITE + '/' + page(c.aid) + '">' + (/^word-/.test(c.aid) ? 'See the blog' : 'See the article') + '</a>'); });
   if (rows.length) {
     const n = function (k, one, many) { return k ? [k + ' ' + (k === 1 ? one : many)] : []; };
     const subject = 'Blog: ' + n(wait.length, 'post to approve', 'posts to approve').concat(n(rep.length, 'reported comment', 'reported comments'), n(com.length, 'new comment', 'new comments')).join(', ');

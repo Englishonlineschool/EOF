@@ -26,7 +26,7 @@ export function start(X) {
     pending.sort((a, b) => a.at - b.at).forEach(c => {
       const d = el('div', 'tk-c'), r = el('div', 'ad-row'), m = msg(), gone = () => { pending = pending.filter(p => p !== c); draw(); };
       const y = button('tk-btn', 'Approve', () => busy([y, n], m, async () => { await publish(c); gone(); })), n = twice('tk-more', 'Reject', 'Press again to reject', () => busy([y, n], m, async () => { await deleteDoc(doc(db, 'blogPending', c.id)); gone(); }));
-      y.setAttribute('aria-label', 'Approve post by ' + c.name); d.append(person(c)); if (c.aid !== 'community') d.append(el('p', 'tk-note', 'For the Word of the Week')); d.append(words(c)); r.append(y, n); d.append(r, m); desk.append(d);
+      y.setAttribute('aria-label', 'Approve post by ' + c.name); d.append(person(c)); d.append(words(c)); r.append(y, n); d.append(r, m); desk.append(d);
     });
     const ids = [...new Set(reports.map(r => r.cid))]; desk.append(el('h3', '', 'Reported by readers (' + ids.length + ')')); if (!ids.length) desk.append(el('p', '', 'Nothing has been reported.'));
     ids.forEach(cid => {
