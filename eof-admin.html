@@ -513,7 +513,7 @@ import { canDo, finalParts, PROGRESS_CHECK_PARTS, UNIT_TEST_PARTS } from "./eof-
 import { avatarFor, avatarUrl, avatarJpeg, openAvatarPicker } from "./eof-avatars.js?v=1";
 import { downloadCertificate, newCertNo, certTitle, certCourse, LEVEL_NAMES } from "./eof-cert-pdf.js?v=1";
 import { mountStaffHomework, toMark } from "./eof-homework.js?v=7";
-import { STATUS, statusLabel, statusBadge, attRowsOf, attCounts, attDate, isMakeupId, newMakeupId, toZone, TEACHER_CITIES, teacherTz, teacherCity, shortDay, packageUsage, packagePill, packagePass, totalLessons } from "./eof-lessons.js?v=11";
+import { STATUS, statusLabel, statusBadge, attRowsOf, attCounts, attDate, isMakeupId, newMakeupId, toZone, TEACHER_CITIES, teacherTz, teacherCity, shortDay, packageUsage, packagePill, packagePass, totalLessons, holidayOf, holidaySoon, holidayText } from "./eof-lessons.js?v=12";
 const $ = id => document.getElementById(id);
 
 let IS_TEACHER = false;   // set once we know; safe to read even while the page is still loading
@@ -1753,7 +1753,7 @@ async function renderToday() {
   $("tdTitle").textContent = `${DAY_NAMES[dayKey(date)]}, ${prettyDate(date)}`;
   $("tdSub").textContent = `Times in ${cityOfTz(SHOW_TZ)}` + (TEACHER ? " · your students" : "");
   // Lessons today
-  const today = lessonsOn(date, active);
+  const today = lessonsOn(date, active), hol = holidayOf(date);
   const nowMin = nowMinIn(SHOW_TZ);
   // Lessons in the last 7 days (and today's that ended over an hour ago) with no mark
   const unmarked = [];
@@ -1772,7 +1772,7 @@ async function renderToday() {
     const unread = (todayInbox || []).filter(x => x.unreadStaff);
     const weekAgo = addDays(date, -7), tests = (todayTests || []).filter(t => String(t.date) >= weekAgo);
     const cards = [
-      tdCard("📅", "Today's lessons", today.length, today.length ? `<div class="td-list">${today.map(r => tdLessonRow(r, date)).join("")}</div>` : `<p class="hint">No lessons today.</p>`),
+      tdCard("📅", "Today's lessons", today.length, today.length ? `<div class="td-list">${today.map(r => tdLessonRow(r, date)).join("")}</div>` : `<p class="hint">${hol ? "🎄 " + esc(holidayText(hol)) : "No lessons today."}</p>`),
       tdCard("⚠️", "Not marked yet", unmarked.length, unmarked.length ? `<p class="hint" style="margin:0 0 8px">Lessons from the last 7 days with no Present / Absent / Cancelled mark. Click one to mark it.</p><div class="td-list">${unmarked.slice(-12).reverse().map(x => tdLessonRow(x.r, x.d, true)).join("")}</div>` : `<p class="hint">Every lesson is marked. 👍</p>`, unmarked.length ? " warn" : ""),
       tdCard("📚", "Homework to mark", todayHw ? (todayHw.off ? null : todayHw.length) : null, !todayHw ? `<p class="hint">Loading&hellip;</p>` : todayHw.off ? `<p class="hint">Homework switches on when the new database rules are published.</p>` : todayHw.length ? `<div class="td-list">${todayHw.slice(0, 8).map(x => `<button type="button" class="td-row" data-td-hw="${esc(x.s.uid)}"><span class="td-time">${esc(shortDay(x.h.due))}</span><span class="td-main"><b>${esc(x.s.name)}</b><small>${esc(x.h.title)}</small></span><span class="td-st"><span class="badge present">Handed in</span></span></button>`).join("")}</div>` : `<p class="hint">Nothing waiting to be marked.</p>`),
       tdCard("✉️", "Unread messages", todayInbox ? unread.length : null, !todayInbox ? `<p class="hint">Loading&hellip;</p>` : unread.length ? `<div class="td-list">${unread.slice(0, 8).map(x => `<button type="button" class="td-row" data-td-chat="${esc(x.sid)}" data-td-tid="${esc(x.tid)}"><span class="td-time">${esc(whenShort(x.lastAt))}</span><span class="td-main"><b>${esc(x.studentName || "Student")}</b><small>${x.tid === "school" ? "To the school · " : ""}${esc(String(x.lastText || "").slice(0, 70))}</small></span></button>`).join("")}</div>` : `<p class="hint">No unread messages.</p>`),
@@ -2381,13 +2381,13 @@ function lessonsOn(date, list) {
   list.forEach(s => {
     const slots = slotsOf(s);
     [-1, 0, 1].forEach(k => {
-      const sd = addDays(date, k), x = slots[dayKey(sd)]; if (!x) return;
+      const sd = addDays(date, k), x = slots[dayKey(sd)]; if (!x || holidayOf(sd) || holidayOf(date)) return;   // no lessons in the school holidays
       const v = x.time ? toViewer(sd, x.time, x.tz) : { time: "", shift: 0 };
       if (addDays(sd, v.shift || 0) !== date) return;
       out.push({ s, id: sd, sdate: sd, x, show: v.time });
     });
     Object.entries(attDocs[s.uid] || {}).forEach(([id, a]) => {
-      if (!a.makeup || !a.date) return;
+      if (!a.makeup || !a.date || holidayOf(a.date) || holidayOf(date)) return;
       const x = { time: a.time || "", tz: a.tz || studentTzOf(s, null), city: a.city || s.city || "", country: s.country || "", lessons: a.lessons || 1 };
       const v = x.time ? toViewer(a.date, x.time, x.tz) : { time: "", shift: 0 };
       if (addDays(a.date, v.shift || 0) !== date) return;
@@ -2415,6 +2415,9 @@ async function renderAttendance() {
   const dk = dayKey(date);
   $("attHeading").innerHTML = `${DAY_NAMES[dk]}, ${prettyDate(date)} <span class="hint" style="display:inline;margin:0;font-family:Poppins,sans-serif;font-size:13px">· times in ${esc(cityOfTz(SHOW_TZ))}</span>`;
   const active = students.filter(s => (s.status || "active") === "active");
+  const hol = holidayOf(date);
+  $("attScope").disabled = !!hol;
+  if (hol) { attRowsNow = []; ++attToken; $("attBody").innerHTML = `<tr><td colspan="6" class="empty">🎄 ${esc(holidayText(hol))}<br>Attendance is switched off for these days.</td></tr>`; return; }
   let rows = lessonsOn(date, active);
   if ($("attScope").value === "all") {
     const has = new Set(rows.map(r => r.s.uid));
@@ -2686,7 +2689,8 @@ async function renderWeek() {
   const today = isoDate();
   const tName = all ? "All teachers" : (TEACHER ? teacherDisplayName(TEACHER) : (teachers.find(t => t.name === who) ? teacherDisplayName(teachers.find(t => t.name === who)) : who));
   $("wkTitle").textContent = tName;
-  $("wkRange").textContent = `Week of ${shortDate(dates[0])} – ${prettyDate(dates[6])} · times in ${cityOfTz(SHOW_TZ)}`;
+  const wkHol = dates.map(holidayOf).find(Boolean);
+  $("wkRange").textContent = `Week of ${shortDate(dates[0])} – ${prettyDate(dates[6])} · times in ${cityOfTz(SHOW_TZ)}` + (wkHol ? ` · 🎄 ${holidayText(wkHol)}` : "");
   const color = {}; list.forEach((s, i) => color[s.uid] = WK_COLORS[i % WK_COLORS.length]);
   const lessons = [];
   dates.forEach(d => lessonsOn(d, list).forEach(r => lessons.push({ ...r, d: dayKey(d), date: d, slot: r.show || "Time not set" })));

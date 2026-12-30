@@ -162,7 +162,7 @@ import { downloadAgreement, AGREEMENT_LANGS } from "./eof-agreement.js?v=1";
 import { PROGRAMMES, programmeOf, unitsOf, passportLevelOf, PASSPORT_LEVELS, PASSPORT_LEVEL_LABELS, BADGES, BADGE, STAMPS, rankOf, pointsEvents, completion,
   feedCol, byNewest, loadFeed, postReply, markRead, feedItemHtml, threads, isDenied, mountBell, findPublicTeacher, titled, weekSlots, unitTestBand, resultPoints } from "./eof-awards.js?v=7";
 import { canDo } from "./eof-curriculum.js?v=1";
-import { attRowsOf, attCounts, statusBadge, shortDay, packageUsage, packagePass } from "./eof-lessons.js?v=11";
+import { attRowsOf, attCounts, statusBadge, shortDay, packageUsage, packagePass, holidayOf, holidaySoon, holidayText } from "./eof-lessons.js?v=12";
 import { nowIn } from "./eof-awards.js?v=7";
 import { avatarFor, avatarUrl, avatarJpeg, openAvatarPicker } from "./eof-avatars.js?v=1";
 import { downloadCertificate, certCourse } from "./eof-cert-pdf.js?v=1";
@@ -421,11 +421,11 @@ function addDaysIso(iso, n) { const [y, m, d] = iso.split("-").map(Number); retu
 function upcoming(s, slots) {
   const now = nowIn(s.tz), byId = Object.fromEntries(attRows.map(r => [r.id, r])), out = [];
   for (let k = 0; k < 15; k++) {
-    const d = addDaysIso(now.iso, k), x = slots.find(y => y.day === dayKey(d)); if (!x) continue;
+    const d = addDaysIso(now.iso, k), x = slots.find(y => y.day === dayKey(d)); if (!x || holidayOf(d)) continue;   // school holidays: no lessons
     const a = byId[d];
     out.push({ date: d, time: x.time, lessons: a?.lessons || x.lessons, status: a?.status || null, movedDate: a?.movedDate, movedTime: a?.movedTime });
   }
-  attRows.filter(r => r.makeup && r.date >= now.iso && r.date <= addDaysIso(now.iso, 14))
+  attRows.filter(r => r.makeup && !holidayOf(r.date) && r.date >= now.iso && r.date <= addDaysIso(now.iso, 14))
     .forEach(r => out.push({ date: r.date, time: r.time, lessons: r.lessons || 1, status: r.status || null, makeup: true, fromDate: r.fromDate, note: r.note }));
   function toMin(t) { const [h, m] = String(t || "99:99").split(":").map(Number); return h * 60 + (m || 0); }
   return out.filter(l => l.date > now.iso || !l.time || toMin(l.time) > now.min - 30 || l.status)
@@ -441,7 +441,8 @@ function renderTimetable() {
   const nx = up.find(l => !l.status || l.status === "present");
   const when = d => d === todayIso ? "Today" : d === addDaysIso(todayIso, 1) ? "Tomorrow" : shortDay(d);
   const changes = up.filter(l => l.makeup || l.status === "cancelled" || l.status === "rescheduled").slice(0, 6);
-  $("ttBody").innerHTML = (nx ? `<div class="next-lesson"><span style="font-size:24px">⏰</span><div>Next lesson: <b>${esc(when(nx.date))}${nx.time ? " " + esc(nx.time) : ""}</b>${nx.lessons == 2 ? " · double lesson" : ""}${nx.makeup ? " · make-up lesson" : ""}${place ? `<div class="hint" style="margin:0">${esc(place)} time</div>` : ""}</div></div>` : "") +
+  const hol = holidaySoon(todayIso);
+  $("ttBody").innerHTML = (hol ? `<div class="hw-box">🎄 <b>${esc(holidayText(hol))}</b></div>` : "") + (nx ? `<div class="next-lesson"><span style="font-size:24px">⏰</span><div>Next lesson: <b>${esc(when(nx.date))}${nx.time ? " " + esc(nx.time) : ""}</b>${nx.lessons == 2 ? " · double lesson" : ""}${nx.makeup ? " · make-up lesson" : ""}${place ? `<div class="hint" style="margin:0">${esc(place)} time</div>` : ""}</div></div>` : "") +
     ((hw => hw ? `<div class="hw-box">🏠 <b>Homework</b> <span class="hint" style="display:inline;margin:0">(from ${esc(shortDay(hw.date))})</span><div style="margin-top:4px" data-no-i18n>${esc(hw.diary.homework)}</div></div>` : "")(latestHomework())) +
     (changes.length ? `<div class="tt-changes"><b>Changes to your timetable</b><ul>${changes.map(l => `<li>${l.makeup
         ? `<span class="badge moved">Extra lesson</span> <b>${esc(when(l.date))}, ${esc(l.time)}</b>${l.lessons == 2 ? " (double)" : ""}${l.fromDate ? ` — make-up for ${esc(shortDay(l.fromDate))}` : ""}${l.note ? `<div class="hint" style="margin:0">${esc(l.note)}</div>` : ""}`

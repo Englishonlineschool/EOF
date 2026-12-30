@@ -196,7 +196,8 @@ const P = {
     [/^(.+) · (Mr\.|Ms\.|Mrs\.) (.+) · (.+)$/, m => `${T.tr[m[1]] || m[1]} · ${m[2]} ${m[3]} · ${replDates(m[4])}`],
     [/^Download \((.+)\)$/, m => `İndir (${m[1]})`], [/^▶ Watch video (.+)$/, m => `▶ Videoyu izle ${m[1]}`], [/^from (.+)$/, m => `${m[1]} tarafından`], [/^(.+) · Watch video$/, m => `${m[1]} · Videoyu izle`], [/^Feedback on your (video|photo|recording|file): (.+)$/, m => `${{video:'Videonuz',photo:'Fotoğrafınız',recording:'Ses kaydınız',file:'Dosyanız'}[m[1]]} hakkında geri bildirim: ${m[2]}`],
     [/^You have (\d+) homework tasks to do or check\.$/, m => `Yapmanız veya kontrol etmeniz gereken ${m[1]} ödev var.`],
-    [/^Due (.+)$/, m => `Teslim: ${replDates(m[1])}`]
+    [/^Due (.+)$/, m => `Teslim: ${replDates(m[1])}`],
+    [/^Winter holidays: no lessons from (.+) to (.+)\. Lessons resume on (.+)\.$/, m => `Kış tatili: ${replDates(m[1])} – ${replDates(m[2])} arası ders yok. Dersler ${replDates(m[3])} tarihinde yeniden başlıyor.`]
   ],
   ru: [
     [/^Ask (.+) a question or send your homework\.$/, m => `Задайте вопрос преподавателю (${m[1]}) или отправьте домашнее задание.`],
@@ -214,7 +215,8 @@ const P = {
     [/^(.+) · (Mr\.|Ms\.|Mrs\.) (.+) · (.+)$/, m => `${T.ru[m[1]] || m[1]} · ${m[2]} ${m[3]} · ${replDates(m[4])}`],
     [/^Download \((.+)\)$/, m => `Скачать (${m[1]})`], [/^▶ Watch video (.+)$/, m => `▶ Смотреть видео ${m[1]}`], [/^from (.+)$/, m => `от: ${m[1]}`], [/^(.+) · Watch video$/, m => `${m[1]} · Смотреть видео`], [/^Feedback on your (video|photo|recording|file): (.+)$/, m => `Отзыв на ${{video:'ваше видео',photo:'ваше фото',recording:'вашу запись',file:'ваш файл'}[m[1]]}: ${m[2]}`],
     [/^You have (\d+) homework tasks to do or check\.$/, m => `Домашних заданий: ${m[1]}.`],
-    [/^Due (.+)$/, m => `Срок: ${replDates(m[1])}`]
+    [/^Due (.+)$/, m => `Срок: ${replDates(m[1])}`],
+    [/^Winter holidays: no lessons from (.+) to (.+)\. Lessons resume on (.+)\.$/, m => `Зимние каникулы: занятий нет с ${replDates(m[1])} по ${replDates(m[2])}. Занятия возобновятся ${replDates(m[3])}.`]
   ]
 };
 // Schedule summary: "Monday 18:00, Tuesday 18:00 double, Thursday 18:00 · İstanbul time"

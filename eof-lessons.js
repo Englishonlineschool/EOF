@@ -147,3 +147,16 @@ export function totalLessons(s, att, slots) {
   list.forEach(([id, x]) => { if (x.status === "present") n += +(x.lessons || slots?.[dayOf(attDate(id, x))]?.lessons || 1); });
   return n;
 }
+
+// ---------- School holidays (owner, 30 Dec 2026) ----------
+// No lessons on these dates (both included): timetables skip them, attendance can't be marked, no lesson reminders.
+// Keep in step with HOLIDAYS in _tools/portal-notify/Code.gs.
+export const HOLIDAYS = [{ from: "2026-12-31", to: "2027-01-10", name: "Winter holidays", resume: "2027-01-11" }];
+export const holidayOf = iso => HOLIDAYS.find(h => iso >= h.from && iso <= h.to) || null;
+// The holiday that is on now or starts within `days` days (for a notice), else null
+export const holidaySoon = (iso, days = 7) => HOLIDAYS.find(h => iso <= h.to && iso >= addIso(h.from, -days)) || null;
+function addIso(iso, n) { const [y, m, d] = iso.split("-").map(Number); return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10); }
+const MON = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const WD = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+export const holidayDay = iso => { const [y, m, d] = iso.split("-").map(Number); return `${WD[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]}, ${d} ${MON[m - 1]} ${y}`; };
+export const holidayText = h => `${h.name}: no lessons from ${holidayDay(h.from)} to ${holidayDay(h.to)}. Lessons resume on ${holidayDay(h.resume)}.`;

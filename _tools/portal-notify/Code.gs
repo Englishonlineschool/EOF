@@ -261,7 +261,11 @@ const DAY_KEYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const DAY_LONG = { Mon: 'Monday', Tue: 'Tuesday', Wed: 'Wednesday', Thu: 'Thursday', Fri: 'Friday', Sat: 'Saturday', Sun: 'Sunday' };
 
 // School holidays: no lesson reminders (students, parents, teachers) for lessons on these dates, both included (owner, 25 Dec 2026).
-const HOLIDAYS = [{ from: '2026-12-31', to: '2027-01-10' }];
+// 30 Dec 2026 (owner): no lesson emails at all from 30 Dec 21:30 Bishkek until the end of 10 Jan — also no "lesson moved"
+// emails and the parents' monthly report waits until lessons resume. Keep in step with HOLIDAYS in eof-lessons.js.
+const HOLIDAYS = [{ from: '2026-12-30', to: '2027-01-10' }];
+const QUIET_FROM = new Date('2026-12-30T21:30:00+06:00');
+const quietNow_ = function (now) { return now >= QUIET_FROM && onHoliday_(localParts_(now, 'Asia/Bishkek').date); };
 const onHoliday_ = function (iso) { return HOLIDAYS.some(function (h) { return iso >= h.from && iso <= h.to; }); };
 function sendReminders() {
   const lock = LockService.getScriptLock(); if (!lock.tryLock(5000)) return;
@@ -284,6 +288,7 @@ function sendReminders() {
 // Works out which reminder emails are due now. Returns [{key, to, subject, text, html}] — keys already sent are skipped.
 function planReminders_(now, props, opt) {
   opt = opt || {};
+  if (quietNow_(now)) return [];   // school holidays: nothing about lessons
   const students = listStudents_().filter(function (s) { return (s.status || 'active') === 'active' && s.portalBlocked !== true; });
   const teachers = list_('teachers');
   const tOf = function (name) { const k = norm_(name); return teachers.filter(function (x) { return norm_(x.name) === k; })[0] || (k === 'mashel auma' ? { name: 'Mashel Auma', title: 'Mr', tz: 'Asia/Bishkek', city: 'Bishkek', role: 'admin' } : null); };
@@ -979,7 +984,9 @@ function packageAlerts_() {
 function monthlyReports_(now, opt) {
   opt = opt || {};
   const loc = localParts_(now, 'Asia/Bishkek');
-  if (!opt.force && (Number(loc.date.slice(8, 10)) !== 1 || loc.hour < 10)) return 0;
+  // Sent on the 1st from 10:00 — or, when the 1st is in the school holidays, on the first day after them
+  let due = loc.date.slice(0, 8) + '01'; while (onHoliday_(due)) due = addDays_(due, 1);
+  if (!opt.force && (loc.date !== due || loc.hour < 10)) return 0;
   const props = PropertiesService.getScriptProperties();
   const first = addDays_(loc.date.slice(0, 8) + '01', -1).slice(0, 8) + '01';     // first day of last month
   const last = addDays_(loc.date.slice(0, 8) + '01', -1);                          // last day of last month
